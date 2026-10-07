@@ -1,4 +1,24 @@
-ARCHITECTURE.MD
-CONTEXT.MD
-ROADMAP.MD
-UI_GUIDELINES.MD
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+server/.venv/
+server/venv/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Node
+client/node_modules/
+client/dist/
+client/.vite/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
