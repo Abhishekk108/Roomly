@@ -28,7 +28,11 @@ export type RemotePeer = {
   stream: MediaStream
 }
 
-export function useWebRTC(roomCode: string, token: string) {
+export function useWebRTC(
+  roomCode: string,
+  token: string,
+  currentUserId: string,
+) {
   const socketRef = useRef<WebSocket | null>(null)
   const peersRef = useRef(new Map<string, RTCPeerConnection>())
   const localStreamRef = useRef<MediaStream | null>(null)
@@ -55,9 +59,11 @@ export function useWebRTC(roomCode: string, token: string) {
 
       const peer = new RTCPeerConnection({ iceServers: iceServers() })
       peersRef.current.set(userId, peer)
-      localStreamRef.current?.getTracks().forEach((track) =>
-        peer.addTrack(track, localStreamRef.current as MediaStream),
-      )
+      localStreamRef.current
+        ?.getTracks()
+        .forEach((track) =>
+          peer.addTrack(track, localStreamRef.current as MediaStream),
+        )
       peer.onicecandidate = (event) => {
         if (event.candidate) {
           send({
@@ -76,7 +82,9 @@ export function useWebRTC(roomCode: string, token: string) {
         })
       }
       peer.onconnectionstatechange = () => {
-        if (['failed', 'closed', 'disconnected'].includes(peer.connectionState)) {
+        if (
+          ['failed', 'closed', 'disconnected'].includes(peer.connectionState)
+        ) {
           closePeer(userId)
         }
       }
@@ -94,6 +102,7 @@ export function useWebRTC(roomCode: string, token: string) {
   useEffect(() => {
     if (!roomCode || !token) return
     let cancelled = false
+    const peers = peersRef.current
     const socket = createMeetingSocket(roomCode, token)
     socketRef.current = socket
     setConnectionState('connecting')
@@ -106,7 +115,7 @@ export function useWebRTC(roomCode: string, token: string) {
       const userId = message.user_id ?? message.sender_id
       if (!userId) return
       if (message.type === 'user-joined') {
-        createPeer(userId, true)
+        createPeer(userId, currentUserId < userId)
       } else if (message.type === 'user-left') {
         closePeer(userId)
       } else if (message.type === 'offer' && message.sdp) {
@@ -125,11 +134,11 @@ export function useWebRTC(roomCode: string, token: string) {
     return () => {
       cancelled = true
       socket.close()
-      peersRef.current.forEach((peer) => peer.close())
-      peersRef.current.clear()
+      peers.forEach((peer) => peer.close())
+      peers.clear()
       setRemotePeers([])
     }
-  }, [closePeer, createPeer, roomCode, send, token])
+  }, [closePeer, createPeer, currentUserId, roomCode, send, token])
 
   useEffect(() => {
     let active = true
@@ -142,12 +151,11 @@ export function useWebRTC(roomCode: string, token: string) {
           peersRef.current.forEach((peer) => {
             stream.getTracks().forEach((track) => peer.addTrack(track, stream))
           })
-        }
-        else stream.getTracks().forEach((track) => track.stop())
+        } else stream.getTracks().forEach((track) => track.stop())
       })
     return () => {
       active = false
-      localStream?.getTracks().forEach((track) => track.stop())
+      localStreamRef.current?.getTracks().forEach((track) => track.stop())
     }
   }, [])
 

@@ -137,7 +137,7 @@ Enable real-time peer-to-peer audio/video calling inside a Roomly meeting room, 
 - [ ] Test the WebSocket endpoint directly with a tool like `wscat` or the browser DevTools console before wiring up the full client
 
 ### Checklist
-- [ ] WebSocket endpoint exchanges offers/answers/ICE candidates correctly
+- [x] WebSocket endpoint exchanges offers/answers/ICE candidates correctly
 - [ ] Two-participant call connects reliably
 - [ ] Group calls (3+ participants) connect correctly
 - [ ] TURN fallback verified on a restrictive network

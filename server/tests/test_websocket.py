@@ -1,5 +1,6 @@
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.main import app
 
@@ -86,6 +87,6 @@ async def test_signaling_rejects_non_member(client) -> None:
     token = registration.json()["access_token"]
 
     sync_client = TestClient(app)
-    with pytest.raises(Exception):
+    with pytest.raises(WebSocketDisconnect):
         with sync_client.websocket_connect(f"/ws/UNKNOWN?token={token}"):
             pass

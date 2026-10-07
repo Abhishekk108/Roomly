@@ -1,5 +1,6 @@
 export type SignalingMessage = {
-  type: 'offer' | 'answer' | 'ice-candidate' | 'user-joined' | 'user-left' | 'error'
+  type:
+    'offer' | 'answer' | 'ice-candidate' | 'user-joined' | 'user-left' | 'error'
   user_id?: string
   sender_id?: string
   sdp?: RTCSessionDescriptionInit
@@ -7,7 +8,10 @@ export type SignalingMessage = {
   message?: string
 }
 
-export function createMeetingSocket(roomCode: string, token: string): WebSocket {
+export function createMeetingSocket(
+  roomCode: string,
+  token: string,
+): WebSocket {
   const baseUrl = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8000'
   const url = new URL(`/ws/${encodeURIComponent(roomCode)}`, baseUrl)
   url.searchParams.set('token', token)

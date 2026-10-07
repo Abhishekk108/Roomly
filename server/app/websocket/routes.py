@@ -1,7 +1,7 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
-from app.core.security import decode_access_token
 from app.core.config import get_settings
+from app.core.security import decode_access_token
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.websocket.connection_manager import Connection, ConnectionManager

@@ -17,7 +17,9 @@ class ConnectionManager:
     async def connect(self, room_code: str, connection: Connection) -> list[str]:
         await connection.websocket.accept()
         existing_user_ids = [
-            item.user_id for item in self._rooms[room_code] if item.user_id != connection.user_id
+            item.user_id
+            for item in self._rooms[room_code]
+            if item.user_id != connection.user_id
         ]
         self._rooms[room_code].append(connection)
         return existing_user_ids
