@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from enum import Enum
+from typing import Annotated
 
 from beanie import Document, Indexed
 from pydantic import Field
@@ -12,7 +13,7 @@ class MeetingStatus(str, Enum):
 
 
 class Meeting(Document):
-    room_code: Indexed(str, unique=True)
+    room_code: Annotated[str, Indexed(unique=True)]
     title: str = Field(min_length=1, max_length=200)
     host_id: str
     participant_ids: list[str] = Field(default_factory=list)

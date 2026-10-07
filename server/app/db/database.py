@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from beanie import init_beanie
@@ -9,7 +9,7 @@ from app.db.models import Meeting, User
 
 
 @asynccontextmanager
-async def database_lifespan() -> AsyncIterator[None]:
+async def database_lifespan() -> AsyncGenerator[None, None]:
     settings = get_settings()
     client = AsyncIOMotorClient(
         settings.mongodb_uri,

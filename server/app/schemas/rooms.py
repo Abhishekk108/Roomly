@@ -19,4 +19,3 @@ class RoomResponse(BaseModel):
     participant_ids: list[str]
     status: MeetingStatus
     created_at: datetime
-

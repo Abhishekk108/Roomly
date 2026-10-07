@@ -91,11 +91,11 @@ Allow users to sign up, log in, and create/join meeting rooms securely.
 - [ ] Test registration and login flow via the auto-generated `/docs` UI
 
 ### Checklist
-- [ ] User registration works
-- [ ] User login returns a valid JWT
-- [ ] Protected routes reject requests without a valid token
-- [ ] Room creation generates a unique code
-- [ ] Room joining validates the code and adds the participant
+- [x] User registration works
+- [x] User login returns a valid JWT
+- [x] Protected routes reject requests without a valid token
+- [x] Room creation generates a unique code
+- [x] Room joining validates the code and adds the participant
 
 ---
 
