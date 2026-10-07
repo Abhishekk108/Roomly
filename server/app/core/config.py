@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "development-only-secret"
     access_token_expire_minutes: int = 10080
     mongodb_uri: str = "mongodb://localhost:27017/roomly"
+    mongodb_database: str = "roomly"
     turn_url: str = ""
     turn_username: str = ""
     turn_credential: str = ""
