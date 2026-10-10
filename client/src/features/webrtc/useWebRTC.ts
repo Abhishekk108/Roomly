@@ -28,6 +28,19 @@ export type RemotePeer = {
   stream: MediaStream
 }
 
+export type ChatMessage = {
+  id: string
+  sender_id: string
+  message: string
+  created_at: string
+}
+
+export type ParticipantStatus = {
+  muted?: boolean
+  screen_sharing?: boolean
+  status?: string
+}
+
 export function useWebRTC(
   roomCode: string,
   token: string,
@@ -36,15 +49,34 @@ export function useWebRTC(
   const socketRef = useRef<WebSocket | null>(null)
   const peersRef = useRef(new Map<string, RTCPeerConnection>())
   const localStreamRef = useRef<MediaStream | null>(null)
+  const screenStreamRef = useRef<MediaStream | null>(null)
   const [localStream, setLocalStream] = useState<MediaStream | null>(null)
   const [remotePeers, setRemotePeers] = useState<RemotePeer[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [participants, setParticipants] = useState<Record<string, ParticipantStatus>>({})
   const [connectionState, setConnectionState] = useState('disconnected')
+  const [isMuted, setIsMuted] = useState(false)
+  const [isVideoOff, setIsVideoOff] = useState(false)
+  const [isScreenSharing, setIsScreenSharing] = useState(false)
 
   const send = useCallback((message: object) => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify(message))
     }
   }, [])
+
+  const sendStatus = useCallback(
+    (status: ParticipantStatus) => {
+      send({
+        type: 'participant-status',
+        user_id: currentUserId,
+        status: status.status ?? (status.muted ? 'muted' : 'active'),
+        muted: status.muted,
+        screen_sharing: status.screen_sharing,
+      })
+    },
+    [currentUserId, send],
+  )
 
   const closePeer = useCallback((userId: string) => {
     peersRef.current.get(userId)?.close()
@@ -113,6 +145,29 @@ export function useWebRTC(
     socket.onmessage = (event) => {
       const message = JSON.parse(event.data) as SignalingMessage
       const userId = message.user_id ?? message.sender_id
+      if (message.type === 'chat-message' && message.sender_id && message.message) {
+        setMessages((current) => [
+          ...current,
+          {
+            id: `${message.sender_id}-${message.created_at ?? Date.now()}`,
+            sender_id: message.sender_id,
+            message: message.message,
+            created_at: message.created_at ?? new Date().toISOString(),
+          },
+        ])
+        return
+      }
+      if (message.type === 'participant-status' && message.user_id) {
+        setParticipants((current) => ({
+          ...current,
+          [message.user_id as string]: {
+            muted: message.muted,
+            screen_sharing: message.screen_sharing,
+            status: message.status,
+          },
+        }))
+        return
+      }
       if (!userId) return
       if (message.type === 'user-joined') {
         createPeer(userId, currentUserId < userId)
@@ -156,20 +211,106 @@ export function useWebRTC(
     return () => {
       active = false
       localStreamRef.current?.getTracks().forEach((track) => track.stop())
+      screenStreamRef.current?.getTracks().forEach((track) => track.stop())
     }
   }, [])
+
+  const toggleAudio = useCallback(() => {
+    const nextMuted = !isMuted
+    localStream?.getAudioTracks().forEach((track) => {
+      track.enabled = !nextMuted
+    })
+    setIsMuted(nextMuted)
+    sendStatus({ muted: nextMuted, screen_sharing: isScreenSharing, status: nextMuted ? 'muted' : 'active' })
+  }, [isMuted, isScreenSharing, localStream, sendStatus])
+
+  const toggleVideo = useCallback(() => {
+    const nextVideoOff = !isVideoOff
+    localStream?.getVideoTracks().forEach((track) => {
+      track.enabled = !nextVideoOff
+    })
+    setIsVideoOff(nextVideoOff)
+    sendStatus({ muted: isMuted, screen_sharing: isScreenSharing, status: nextVideoOff ? 'video-off' : 'camera-on' })
+  }, [isMuted, isScreenSharing, isVideoOff, localStream, sendStatus])
+
+  const toggleScreenShare = useCallback(async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) return
+
+    if (isScreenSharing) {
+      screenStreamRef.current?.getTracks().forEach((track) => track.stop())
+      screenStreamRef.current = null
+      setIsScreenSharing(false)
+      localStreamRef.current?.getVideoTracks().forEach((track) => {
+        track.enabled = !isVideoOff
+      })
+      sendStatus({
+        muted: isMuted,
+        screen_sharing: false,
+        status: isVideoOff ? 'video-off' : 'camera-on',
+      })
+      return
+    }
+
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      })
+      screenStreamRef.current = displayStream
+      setIsScreenSharing(true)
+      localStreamRef.current?.getVideoTracks().forEach((track) => {
+        track.enabled = false
+      })
+      displayStream.getVideoTracks().forEach((track) => {
+        track.onended = () => {
+          setIsScreenSharing(false)
+          localStreamRef.current?.getVideoTracks().forEach((videoTrack) => {
+            videoTrack.enabled = !isVideoOff
+          })
+          sendStatus({
+            muted: isMuted,
+            screen_sharing: false,
+            status: isVideoOff ? 'video-off' : 'camera-on',
+          })
+        }
+      })
+      sendStatus({
+        muted: isMuted,
+        screen_sharing: true,
+        status: 'screen-sharing',
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Permission denied'
+      if (typeof console !== 'undefined') {
+        console.warn('Screen sharing unavailable:', message)
+      }
+    }
+  }, [isMuted, isScreenSharing, isVideoOff, localStreamRef, sendStatus])
 
   return {
     connectionState,
     localStream,
     remotePeers,
-    toggleAudio: () =>
-      localStream?.getAudioTracks().forEach((track) => {
-        track.enabled = !track.enabled
-      }),
-    toggleVideo: () =>
-      localStream?.getVideoTracks().forEach((track) => {
-        track.enabled = !track.enabled
-      }),
+    messages,
+    participants,
+    isMuted,
+    isVideoOff,
+    isScreenSharing,
+    toggleAudio,
+    toggleVideo,
+    toggleScreenShare,
+    sendChatMessage: (message: string) => {
+      if (!message.trim()) return
+      send({ type: 'chat-message', message: message.trim() })
+      setMessages((current) => [
+        ...current,
+        {
+          id: `${currentUserId}-${Date.now()}`,
+          sender_id: currentUserId,
+          message: message.trim(),
+          created_at: new Date().toISOString(),
+        },
+      ])
+    },
   }
 }

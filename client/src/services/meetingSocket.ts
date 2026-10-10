@@ -1,11 +1,22 @@
 export type SignalingMessage = {
   type:
-    'offer' | 'answer' | 'ice-candidate' | 'user-joined' | 'user-left' | 'error'
+    | 'offer'
+    | 'answer'
+    | 'ice-candidate'
+    | 'user-joined'
+    | 'user-left'
+    | 'chat-message'
+    | 'participant-status'
+    | 'error'
   user_id?: string
   sender_id?: string
   sdp?: RTCSessionDescriptionInit
   candidate?: RTCIceCandidateInit
   message?: string
+  status?: string
+  muted?: boolean
+  screen_sharing?: boolean
+  created_at?: string
 }
 
 export function createMeetingSocket(
