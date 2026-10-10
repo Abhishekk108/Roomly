@@ -1,8 +1,12 @@
 from fastapi import WebSocket
 
+from app.db.models.chat_message import ChatMessage
+from app.db.models.meeting import Meeting
 from app.websocket.connection_manager import ConnectionManager
 
 SIGNALING_TYPES = frozenset({"offer", "answer", "ice-candidate"})
+ROOM_EVENTS = frozenset({"chat-message", "participant-status"})
+SUPPORTED_MESSAGE_TYPES = SIGNALING_TYPES | ROOM_EVENTS
 
 
 async def relay_signaling_message(
@@ -12,12 +16,59 @@ async def relay_signaling_message(
     message: dict[str, object],
 ) -> None:
     message_type = message.get("type")
-    if message_type not in SIGNALING_TYPES:
+    if message_type not in SUPPORTED_MESSAGE_TYPES:
         await sender.send_json(
             {
                 "type": "error",
                 "message": f"Unsupported signaling message type: {message_type}",
             }
+        )
+        return
+
+    if message_type == "chat-message":
+        text = message.get("message")
+        if not isinstance(text, str) or not text.strip():
+            await sender.send_json(
+                {"type": "error", "message": "Chat message cannot be empty"}
+            )
+            return
+
+        meeting = await Meeting.find_one(Meeting.room_code == room_code)
+        if meeting is None:
+            await sender.send_json(
+                {"type": "error", "message": "Meeting not found"}
+            )
+            return
+
+        chat_message = ChatMessage(
+            meeting_id=str(meeting.id),
+            sender_id=str(message.get("sender_id") or message.get("user_id") or "unknown"),
+            message=text.strip(),
+        )
+        await chat_message.insert()
+        await manager.broadcast(
+            room_code,
+            {
+                "type": "chat-message",
+                "sender_id": chat_message.sender_id,
+                "message": chat_message.message,
+                "created_at": chat_message.created_at.isoformat(),
+            },
+            exclude=None,
+        )
+        return
+
+    if message_type == "participant-status":
+        await manager.broadcast(
+            room_code,
+            {
+                "type": "participant-status",
+                "user_id": message.get("user_id"),
+                "status": message.get("status"),
+                "muted": message.get("muted"),
+                "screen_sharing": message.get("screen_sharing"),
+            },
+            exclude=sender,
         )
         return
 
