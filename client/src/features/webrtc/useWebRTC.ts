@@ -146,15 +146,13 @@ export function useWebRTC(
       const message = JSON.parse(event.data) as SignalingMessage
       const userId = message.user_id ?? message.sender_id
       if (message.type === 'chat-message' && message.sender_id && message.message) {
-        setMessages((current) => [
-          ...current,
-          {
-            id: `${message.sender_id}-${message.created_at ?? Date.now()}`,
-            sender_id: message.sender_id,
-            message: message.message,
-            created_at: message.created_at ?? new Date().toISOString(),
-          },
-        ])
+        const nextMessage: ChatMessage = {
+          id: `${message.sender_id}-${message.created_at ?? Date.now()}`,
+          sender_id: message.sender_id,
+          message: message.message,
+          created_at: message.created_at ?? new Date().toISOString(),
+        }
+        setMessages((current) => [...current, nextMessage])
         return
       }
       if (message.type === 'participant-status' && message.user_id) {
