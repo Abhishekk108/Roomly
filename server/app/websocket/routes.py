@@ -2,10 +2,12 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from app.core.config import get_settings
 from app.core.security import decode_access_token
-from app.db.models.meeting import Meeting
+from app.db.models.meeting import Meeting, MeetingStatus
 from app.db.models.user import User
 from app.websocket.connection_manager import Connection, ConnectionManager
 from app.websocket.handlers import relay_signaling_message
+
+from datetime import datetime, timezone
 
 router = APIRouter()
 manager = ConnectionManager()
@@ -32,6 +34,13 @@ async def signaling_socket(websocket: WebSocket, room_code: str) -> None:
 
     connection = Connection(user_id=user_id, websocket=websocket)
     existing_user_ids = await manager.connect(room_code.upper(), connection)
+
+    # Mark the meeting as active the first time someone connects
+    if room.status == MeetingStatus.scheduled or room.started_at is None:
+        room.status = MeetingStatus.active
+        room.started_at = datetime.now(timezone.utc)
+        await room.save()
+
     try:
         for existing_user_id in existing_user_ids:
             await websocket.send_json(

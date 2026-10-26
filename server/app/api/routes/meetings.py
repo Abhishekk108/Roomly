@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.deps import get_current_user
 from app.db.models.chat_message import ChatMessage
 from app.db.models.meeting import Meeting
+from app.db.models.transcript import Transcript
 from app.db.models.user import User
 from app.schemas.chat import ChatMessageResponse
+from app.schemas.transcript import TranscriptSegmentResponse
 
 router = APIRouter(prefix="/api/meetings", tags=["meetings"])
 
@@ -39,4 +41,37 @@ async def get_meeting_chat(
             created_at=message.created_at,
         )
         for message in reversed(messages)
+    ]
+
+
+@router.get("/{meeting_id}/transcript", response_model=list[TranscriptSegmentResponse])
+async def get_meeting_transcript(
+    meeting_id: str,
+    _: Annotated[User, Depends(get_current_user)],
+    limit: int = Query(default=500, ge=1, le=2000),
+) -> list[TranscriptSegmentResponse]:
+    meeting = await Meeting.get(meeting_id)
+    if meeting is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Meeting not found",
+        )
+
+    segments = (
+        await Transcript.find(Transcript.meeting_id == str(meeting.id))
+        .sort(Transcript.start_time)
+        .limit(limit)
+        .to_list()
+    )
+    return [
+        TranscriptSegmentResponse(
+            id=str(segment.id),
+            meeting_id=str(segment.meeting_id),
+            speaker_id=str(segment.speaker_id),
+            text=segment.text,
+            start_time=segment.start_time,
+            end_time=segment.end_time,
+            created_at=segment.created_at,
+        )
+        for segment in segments
     ]

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     turn_username: str = ""
     turn_credential: str = ""
     openai_api_key: str = ""
+    whisper_model: str = "whisper-1"
+    audio_chunk_interval_seconds: int = 5
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     qdrant_url: str = "http://localhost:6333"

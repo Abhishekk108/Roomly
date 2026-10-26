@@ -5,7 +5,7 @@ from beanie import init_beanie
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from app.core.config import get_settings
-from app.db.models import ChatMessage, Meeting, User
+from app.db.models import ChatMessage, Meeting, Transcript, User
 
 
 @asynccontextmanager
@@ -17,7 +17,7 @@ async def database_lifespan() -> AsyncGenerator[None, None]:
     )
     await init_beanie(
         database=client[settings.mongodb_database],
-        document_models=[User, Meeting, ChatMessage],
+        document_models=[User, Meeting, ChatMessage, Transcript],
     )
     try:
         yield
