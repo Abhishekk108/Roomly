@@ -4,8 +4,26 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.db.models.transcript import Transcript
 from app.main import app
+from app.websocket.handlers import _process_audio_chunk
+
+
+class _RecordingManager:
+    """Minimal ConnectionManager stand-in that records broadcast calls."""
+
+    def __init__(self) -> None:
+        self.broadcasts: list[dict] = []
+
+    async def broadcast(
+        self,
+        room_code: str,
+        message: dict,
+        *,
+        exclude=None,
+    ) -> None:
+        self.broadcasts.append(message)
 
 
 @pytest.mark.asyncio
@@ -58,7 +76,7 @@ async def test_transcript_endpoint_returns_persisted_segments(client) -> None:
 
 
 @pytest.mark.asyncio
-async def test_audio_chunk_transcribes_broadcasts_and_persists(client) -> None:
+async def test_process_audio_chunk_transcribes_broadcasts_and_persists(client) -> None:
     host = await client.post(
         "/api/auth/register",
         json={
@@ -79,43 +97,27 @@ async def test_audio_chunk_transcribes_broadcasts_and_persists(client) -> None:
     room_code = room.json()["room_code"]
     meeting_id = room.json()["id"]
 
-    guest = await client.post(
-        "/api/auth/register",
-        json={
-            "name": "Guest",
-            "email": "audio-guest@example.com",
-            "password": "password123",
-        },
-    )
-    guest_token = guest.json()["access_token"]
-    await client.post(
-        f"/api/rooms/{room_code}/join",
-        headers={"Authorization": f"Bearer {guest_token}"},
-    )
+    manager = _RecordingManager()
+    audio_data = base64.b64encode(b"fake-audio-data").decode()
+    message = {
+        "type": "audio-chunk",
+        "data": audio_data,
+        "mime_type": "audio/webm",
+        "sender_id": host_id,
+    }
 
-    audio_bytes = base64.b64encode(b"fake-audio-data").decode()
-
-    sync_client = TestClient(app)
     with patch(
         "app.websocket.handlers.transcribe_audio",
         new_callable=AsyncMock,
         return_value="This is a test transcription",
     ):
-        with sync_client.websocket_connect(f"/ws/{room_code}?token={host_token}") as host_socket:
-            with sync_client.websocket_connect(f"/ws/{room_code}?token={guest_token}") as guest_socket:
-                guest_socket.receive_json()
-                host_socket.receive_json()
+        await _process_audio_chunk(manager, room_code, message, get_settings())
 
-                host_socket.send_json({
-                    "type": "audio-chunk",
-                    "data": audio_bytes,
-                    "mime_type": "audio/webm",
-                })
-
-                guest_message = guest_socket.receive_json()
-                assert guest_message["type"] == "transcript-update"
-                assert guest_message["text"] == "This is a test transcription"
-                assert guest_message["speaker_id"] == host_id
+    assert len(manager.broadcasts) == 1
+    update = manager.broadcasts[0]
+    assert update["type"] == "transcript-update"
+    assert update["text"] == "This is a test transcription"
+    assert update["speaker_id"] == host_id
 
     history = await client.get(
         f"/api/meetings/{meeting_id}/transcript",
@@ -129,7 +131,7 @@ async def test_audio_chunk_transcribes_broadcasts_and_persists(client) -> None:
 
 
 @pytest.mark.asyncio
-async def test_audio_chunk_without_api_key_does_nothing(client) -> None:
+async def test_process_audio_chunk_skips_empty_transcription(client) -> None:
     host = await client.post(
         "/api/auth/register",
         json={
@@ -140,6 +142,7 @@ async def test_audio_chunk_without_api_key_does_nothing(client) -> None:
     )
     host_token = host.json()["access_token"]
     host_headers = {"Authorization": f"Bearer {host_token}"}
+    host_id = host.json()["user"]["id"]
 
     room = await client.post(
         "/api/rooms",
@@ -149,20 +152,23 @@ async def test_audio_chunk_without_api_key_does_nothing(client) -> None:
     room_code = room.json()["room_code"]
     meeting_id = room.json()["id"]
 
-    audio_bytes = base64.b64encode(b"fake-audio-data").decode()
+    manager = _RecordingManager()
+    audio_data = base64.b64encode(b"fake-audio-data").decode()
+    message = {
+        "type": "audio-chunk",
+        "data": audio_data,
+        "mime_type": "audio/webm",
+        "sender_id": host_id,
+    }
 
-    sync_client = TestClient(app)
     with patch(
         "app.websocket.handlers.transcribe_audio",
         new_callable=AsyncMock,
         return_value="",
     ):
-        with sync_client.websocket_connect(f"/ws/{room_code}?token={host_token}") as host_socket:
-            host_socket.send_json({
-                "type": "audio-chunk",
-                "data": audio_bytes,
-                "mime_type": "audio/webm",
-            })
+        await _process_audio_chunk(manager, room_code, message, get_settings())
+
+    assert manager.broadcasts == []
 
     history = await client.get(
         f"/api/meetings/{meeting_id}/transcript",

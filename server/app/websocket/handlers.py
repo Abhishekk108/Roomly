@@ -53,6 +53,8 @@ async def _process_audio_chunk(
 
     speaker_id = str(message.get("sender_id") or "unknown")
     reference_time = meeting.started_at or meeting.created_at
+    if reference_time.tzinfo is None:
+        reference_time = reference_time.replace(tzinfo=timezone.utc)
     start_time = (datetime.now(timezone.utc) - reference_time).total_seconds()
     end_time = start_time + settings.audio_chunk_interval_seconds
 

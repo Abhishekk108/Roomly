@@ -23,6 +23,20 @@ function iceServers(): RTCIceServer[] {
   return servers
 }
 
+const AUDIO_CHUNK_INTERVAL = 5000
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const result = reader.result as string
+      resolve(result.split(',')[1] ?? '')
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+}
+
 export type RemotePeer = {
   userId: string
   stream: MediaStream
@@ -39,6 +53,14 @@ export type ParticipantStatus = {
   muted?: boolean
   screen_sharing?: boolean
   status?: string
+}
+
+export type TranscriptSegment = {
+  speaker_id: string
+  text: string
+  start_time: number
+  end_time: number
+  created_at: string
 }
 
 export function useWebRTC(
@@ -59,6 +81,10 @@ export function useWebRTC(
   const [isVideoOff, setIsVideoOff] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [transcript, setTranscript] = useState<TranscriptSegment[]>([])
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const chunkIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const send = useCallback((message: object) => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {

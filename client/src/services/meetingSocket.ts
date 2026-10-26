@@ -7,6 +7,8 @@ export type SignalingMessage = {
     | 'user-left'
     | 'chat-message'
     | 'participant-status'
+    | 'audio-chunk'
+    | 'transcript-update'
     | 'error'
   user_id?: string
   sender_id?: string
@@ -17,6 +19,12 @@ export type SignalingMessage = {
   muted?: boolean
   screen_sharing?: boolean
   created_at?: string
+  text?: string
+  start_time?: number
+  end_time?: number
+  data?: string
+  mime_type?: string
+  speaker_id?: string
 }
 
 export function createMeetingSocket(
