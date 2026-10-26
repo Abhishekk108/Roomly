@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useWebRTC } from './useWebRTC'
 
@@ -6,9 +6,15 @@ type VideoTileProps = {
   stream: MediaStream
   muted?: boolean
   label: string
+  isScreenShare?: boolean
 }
 
-function VideoTile({ stream, muted = false, label }: VideoTileProps) {
+function VideoTile({
+  stream,
+  muted = false,
+  label,
+  isScreenShare = false,
+}: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -24,10 +30,175 @@ function VideoTile({ stream, muted = false, label }: VideoTileProps) {
         muted={muted}
         className="aspect-video w-full object-cover"
       />
-      <figcaption className="absolute bottom-2 left-2 rounded bg-primary/80 px-2 py-1 text-xs">
+      <figcaption className="absolute bottom-2 left-2 flex items-center gap-2 rounded bg-primary/80 px-2 py-1 text-xs">
+        {isScreenShare && (
+          <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium">
+            Share
+          </span>
+        )}
         {label}
       </figcaption>
     </figure>
+  )
+}
+
+type ChatPanelProps = {
+  messages: { id: string; sender_id: string; message: string; created_at: string }[]
+  currentUserId: string
+  onSend: (message: string) => void
+}
+
+function ChatPanel({ messages, currentUserId, onSend }: ChatPanelProps) {
+  const [draft, setDraft] = useState('')
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
+  }, [messages])
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!draft.trim()) return
+    onSend(draft)
+    setDraft('')
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
+        {messages.length === 0 ? (
+          <p className="mt-8 text-center text-sm text-gray-500">
+            No messages yet. Start the conversation.
+          </p>
+        ) : (
+          messages.map((msg) => {
+            const isOwn = msg.sender_id === currentUserId
+            return (
+              <div
+                key={msg.id}
+                className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                    isOwn
+                      ? 'bg-accent/20 text-primary'
+                      : 'bg-surface-raised text-primary'
+                  }`}
+                >
+                  {!isOwn && (
+                    <p className="mb-0.5 text-xs font-medium text-gray-400">
+                      {msg.sender_id.slice(-6)}
+                    </p>
+                  )}
+                  <p className="break-words">{msg.message}</p>
+                  <p className="mt-1 text-right text-[10px] text-gray-500">
+                    {new Date(msg.created_at).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </p>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+      <form
+        onSubmit={handleSubmit}
+        className="border-t border-border-subtle p-3"
+      >
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Type a message..."
+            className="flex-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim()}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+          >
+            Send
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+type ParticipantsPanelProps = {
+  currentUserId: string
+  remotePeerIds: string[]
+  participants: Record<string, { muted?: boolean; screen_sharing?: boolean; status?: string }>
+  isMuted: boolean
+  isVideoOff: boolean
+  isScreenSharing: boolean
+}
+
+function ParticipantsPanel({
+  currentUserId,
+  remotePeerIds,
+  participants,
+  isMuted,
+  isVideoOff,
+  isScreenSharing,
+}: ParticipantsPanelProps) {
+  const statusBadge = (muted?: boolean, sharing?: boolean) => {
+    if (sharing) return <span className="text-xs text-accent">Sharing</span>
+    if (muted) return <span className="text-xs text-gray-500">Muted</span>
+    return <span className="text-xs text-green-500">Active</span>
+  }
+
+  return (
+    <div className="space-y-2 p-4">
+      <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-medium text-white">
+            You
+          </span>
+          <span className="text-sm text-primary">{currentUserId.slice(-6)}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          {isScreenSharing && <span className="text-xs text-accent">Sharing</span>}
+          {isMuted && <span className="text-xs text-gray-500">Muted</span>}
+          {isVideoOff && <span className="text-xs text-gray-500">Cam off</span>}
+          {!isMuted && !isVideoOff && !isScreenSharing && (
+            <span className="text-xs text-green-500">Active</span>
+          )}
+        </div>
+      </div>
+
+      {remotePeerIds.length === 0 ? (
+        <p className="mt-4 text-center text-sm text-gray-500">
+          No other participants yet.
+        </p>
+      ) : (
+        remotePeerIds.map((peerId) => {
+          const status = participants[peerId]
+          return (
+            <div
+              key={peerId}
+              className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2"
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-raised text-xs font-medium text-gray-300">
+                  {peerId.slice(-2)}
+                </span>
+                <span className="text-sm text-primary">{peerId.slice(-6)}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                {status?.screen_sharing && (
+                  <span className="text-xs text-accent">Sharing</span>
+                )}
+                {statusBadge(status?.muted, status?.screen_sharing)}
+              </div>
+            </div>
+          )
+        })
+      )}
+    </div>
   )
 }
 
@@ -45,49 +216,177 @@ export function MeetingRoom({
   const {
     connectionState,
     localStream,
+    screenStream,
     remotePeers,
+    messages,
+    participants,
+    isMuted,
+    isVideoOff,
+    isScreenSharing,
     toggleAudio,
     toggleVideo,
+    toggleScreenShare,
+    sendChatMessage,
   } = useWebRTC(roomCode, token, currentUserId)
 
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<'chat' | 'people'>('chat')
+
+  const localDisplayStream = isScreenSharing ? screenStream : localStream
+
   return (
-    <main className="min-h-screen bg-primary p-6 text-primary">
-      <header className="mb-6 flex items-center justify-between">
+    <main className="flex h-screen flex-col bg-primary text-primary">
+      <header className="flex items-center justify-between border-b border-border-subtle px-6 py-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-gray-400">
             Meeting room
           </p>
-          <h1 className="text-xl font-semibold">{roomCode}</h1>
+          <h1 className="text-lg font-semibold">{roomCode}</h1>
         </div>
-        <span className="text-sm text-gray-400">{connectionState}</span>
+        <div className="flex items-center gap-3">
+          <span
+            className={`text-sm ${
+              connectionState === 'connected'
+                ? 'text-green-500'
+                : 'text-gray-400'
+            }`}
+          >
+            {connectionState}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setPanelOpen((open) => !open)
+              setActiveTab('people')
+            }}
+            className="rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-sm hover:bg-surface-raised"
+          >
+            People ({remotePeers.length + 1})
+          </button>
+        </div>
       </header>
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {localStream && <VideoTile stream={localStream} muted label="You" />}
-        {remotePeers.map((peer) => (
-          <VideoTile
-            key={peer.userId}
-            stream={peer.stream}
-            label={peer.userId}
-          />
-        ))}
-      </section>
+
+      <div className="flex flex-1 overflow-hidden">
+        <section className="flex-1 p-4">
+          <div className="grid h-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {localDisplayStream && (
+              <VideoTile
+                stream={localDisplayStream}
+                muted
+                label="You"
+                isScreenShare={isScreenSharing}
+              />
+            )}
+            {remotePeers.map((peer) => (
+              <VideoTile
+                key={peer.userId}
+                stream={peer.stream}
+                label={peer.userId.slice(-6)}
+              />
+            ))}
+          </div>
+        </section>
+
+        {panelOpen && (
+          <aside className="flex w-[360px] flex-col border-l border-border-subtle bg-surface">
+            <div className="flex border-b border-border-subtle">
+              <button
+                type="button"
+                onClick={() => setActiveTab('chat')}
+                className={`flex-1 py-3 text-sm font-medium transition ${
+                  activeTab === 'chat'
+                    ? 'border-b-2 border-accent text-primary'
+                    : 'text-gray-400 hover:text-primary'
+                }`}
+              >
+                Chat
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('people')}
+                className={`flex-1 py-3 text-sm font-medium transition ${
+                  activeTab === 'people'
+                    ? 'border-b-2 border-accent text-primary'
+                    : 'text-gray-400 hover:text-primary'
+                }`}
+              >
+                People
+              </button>
+            </div>
+            {activeTab === 'chat' ? (
+              <ChatPanel
+                messages={messages}
+                currentUserId={currentUserId}
+                onSend={sendChatMessage}
+              />
+            ) : (
+              <ParticipantsPanel
+                currentUserId={currentUserId}
+                remotePeerIds={remotePeers.map((p) => p.userId)}
+                participants={participants}
+                isMuted={isMuted}
+                isVideoOff={isVideoOff}
+                isScreenSharing={isScreenSharing}
+              />
+            )}
+          </aside>
+        )}
+      </div>
+
       <nav
         aria-label="Meeting controls"
-        className="fixed bottom-6 left-1/2 flex -translate-x-1/2 gap-3 rounded-full bg-surface-raised p-3 shadow-lg"
+        className="flex items-center justify-center gap-3 border-t border-border-subtle bg-surface px-6 py-4"
       >
         <button
           type="button"
           onClick={toggleAudio}
-          className="rounded-full bg-surface px-4 py-2 text-sm hover:bg-border-subtle"
+          aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+          className={`rounded-full px-4 py-2 text-sm transition ${
+            isMuted
+              ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+          }`}
         >
-          Mute
+          {isMuted ? 'Unmute' : 'Mute'}
         </button>
         <button
           type="button"
           onClick={toggleVideo}
-          className="rounded-full bg-surface px-4 py-2 text-sm hover:bg-border-subtle"
+          aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
+          className={`rounded-full px-4 py-2 text-sm transition ${
+            isVideoOff
+              ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+          }`}
         >
-          Camera
+          {isVideoOff ? 'Cam On' : 'Cam Off'}
+        </button>
+        <button
+          type="button"
+          onClick={toggleScreenShare}
+          aria-label={isScreenSharing ? 'Stop screen sharing' : 'Start screen sharing'}
+          className={`rounded-full px-4 py-2 text-sm transition ${
+            isScreenSharing
+              ? 'bg-accent text-white hover:opacity-90'
+              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+          }`}
+        >
+          {isScreenSharing ? 'Stop Share' : 'Share Screen'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPanelOpen((open) => !open)
+            setActiveTab('chat')
+          }}
+          aria-label="Toggle chat panel"
+          className={`rounded-full px-4 py-2 text-sm transition ${
+            panelOpen && activeTab === 'chat'
+              ? 'bg-accent text-white hover:opacity-90'
+              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+          }`}
+        >
+          Chat
         </button>
       </nav>
     </main>

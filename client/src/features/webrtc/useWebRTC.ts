@@ -58,6 +58,7 @@ export function useWebRTC(
   const [isMuted, setIsMuted] = useState(false)
   const [isVideoOff, setIsVideoOff] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null)
 
   const send = useCallback((message: object) => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
@@ -234,13 +235,20 @@ export function useWebRTC(
   const toggleScreenShare = useCallback(async () => {
     if (!navigator.mediaDevices?.getDisplayMedia) return
 
+    const replaceVideoTrackOnPeers = (newTrack: MediaStreamTrack) => {
+      peersRef.current.forEach((peer) => {
+        const sender = peer.getSenders().find((s) => s.track?.kind === 'video')
+        if (sender) void sender.replaceTrack(newTrack)
+      })
+    }
+
     if (isScreenSharing) {
+      const cameraTrack = localStreamRef.current?.getVideoTracks()[0]
+      if (cameraTrack) replaceVideoTrackOnPeers(cameraTrack)
       screenStreamRef.current?.getTracks().forEach((track) => track.stop())
       screenStreamRef.current = null
+      setScreenStream(null)
       setIsScreenSharing(false)
-      localStreamRef.current?.getVideoTracks().forEach((track) => {
-        track.enabled = !isVideoOff
-      })
       sendStatus({
         muted: isMuted,
         screen_sharing: false,
@@ -255,23 +263,25 @@ export function useWebRTC(
         audio: false,
       })
       screenStreamRef.current = displayStream
+      setScreenStream(displayStream)
       setIsScreenSharing(true)
-      localStreamRef.current?.getVideoTracks().forEach((track) => {
-        track.enabled = false
-      })
-      displayStream.getVideoTracks().forEach((track) => {
-        track.onended = () => {
+      const screenTrack = displayStream.getVideoTracks()[0]
+      if (screenTrack) {
+        replaceVideoTrackOnPeers(screenTrack)
+        screenTrack.onended = () => {
+          const cameraTrack = localStreamRef.current?.getVideoTracks()[0]
+          if (cameraTrack) replaceVideoTrackOnPeers(cameraTrack)
+          screenStreamRef.current?.getTracks().forEach((track) => track.stop())
+          screenStreamRef.current = null
+          setScreenStream(null)
           setIsScreenSharing(false)
-          localStreamRef.current?.getVideoTracks().forEach((videoTrack) => {
-            videoTrack.enabled = !isVideoOff
-          })
           sendStatus({
             muted: isMuted,
             screen_sharing: false,
             status: isVideoOff ? 'video-off' : 'camera-on',
           })
         }
-      })
+      }
       sendStatus({
         muted: isMuted,
         screen_sharing: true,
@@ -283,11 +293,12 @@ export function useWebRTC(
         console.warn('Screen sharing unavailable:', message)
       }
     }
-  }, [isMuted, isScreenSharing, isVideoOff, localStreamRef, sendStatus])
+  }, [isMuted, isScreenSharing, isVideoOff, sendStatus])
 
   return {
     connectionState,
     localStream,
+    screenStream,
     remotePeers,
     messages,
     participants,
