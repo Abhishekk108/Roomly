@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { useWebRTC } from './useWebRTC'
+import { useWebRTC, type TranscriptSegment } from './useWebRTC'
 
 type VideoTileProps = {
   stream: MediaStream
@@ -202,6 +202,67 @@ function ParticipantsPanel({
   )
 }
 
+type TranscriptPanelProps = {
+  transcript: TranscriptSegment[]
+  isTranscribing: boolean
+  onStart: () => void
+  onStop: () => void
+}
+
+function TranscriptPanel({
+  transcript,
+  isTranscribing,
+  onStart,
+  onStop,
+}: TranscriptPanelProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
+  }, [transcript])
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-border-subtle p-3">
+        <span className="text-sm font-medium text-primary">
+          {isTranscribing ? 'Transcribing' : 'Transcription off'}
+        </span>
+        <button
+          type="button"
+          onClick={isTranscribing ? onStop : onStart}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+            isTranscribing
+              ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+              : 'bg-accent text-white hover:opacity-90'
+          }`}
+        >
+          {isTranscribing ? 'Stop' : 'Start'}
+        </button>
+      </div>
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
+        {transcript.length === 0 ? (
+          <p className="mt-8 text-center text-sm text-gray-500">
+            {isTranscribing
+              ? 'Listening for speech…'
+              : 'Click Start to begin live transcription.'}
+          </p>
+        ) : (
+          transcript.map((seg, i) => (
+            <div key={i} className="rounded-lg border border-border-subtle bg-surface px-3 py-2">
+              <p className="mb-1 text-xs font-medium text-gray-400">
+                {seg.speaker_id.slice(-6)} ·{' '}
+                {Math.floor(seg.start_time / 60)}:
+                {String(Math.floor(seg.start_time % 60)).padStart(2, '0')}
+              </p>
+              <p className="text-sm text-primary">{seg.text}</p>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
 type MeetingRoomProps = {
   roomCode: string
   token: string
@@ -223,14 +284,18 @@ export function MeetingRoom({
     isMuted,
     isVideoOff,
     isScreenSharing,
+    isTranscribing,
+    transcript,
     toggleAudio,
     toggleVideo,
     toggleScreenShare,
+    startTranscription,
+    stopTranscription,
     sendChatMessage,
   } = useWebRTC(roomCode, token, currentUserId)
 
   const [panelOpen, setPanelOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'chat' | 'people'>('chat')
+  const [activeTab, setActiveTab] = useState<'chat' | 'people' | 'transcript'>('chat')
 
   const localDisplayStream = isScreenSharing ? screenStream : localStream
 
@@ -312,6 +377,17 @@ export function MeetingRoom({
               >
                 People
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('transcript')}
+                className={`flex-1 py-3 text-sm font-medium transition ${
+                  activeTab === 'transcript'
+                    ? 'border-b-2 border-accent text-primary'
+                    : 'text-gray-400 hover:text-primary'
+                }`}
+              >
+                Transcript
+              </button>
             </div>
             {activeTab === 'chat' ? (
               <ChatPanel
@@ -319,7 +395,7 @@ export function MeetingRoom({
                 currentUserId={currentUserId}
                 onSend={sendChatMessage}
               />
-            ) : (
+            ) : activeTab === 'people' ? (
               <ParticipantsPanel
                 currentUserId={currentUserId}
                 remotePeerIds={remotePeers.map((p) => p.userId)}
@@ -327,6 +403,13 @@ export function MeetingRoom({
                 isMuted={isMuted}
                 isVideoOff={isVideoOff}
                 isScreenSharing={isScreenSharing}
+              />
+            ) : (
+              <TranscriptPanel
+                transcript={transcript}
+                isTranscribing={isTranscribing}
+                onStart={startTranscription}
+                onStop={stopTranscription}
               />
             )}
           </aside>
@@ -387,6 +470,21 @@ export function MeetingRoom({
           }`}
         >
           Chat
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPanelOpen((open) => !open)
+            setActiveTab('transcript')
+          }}
+          aria-label="Toggle transcript panel"
+          className={`rounded-full px-4 py-2 text-sm transition ${
+            panelOpen && activeTab === 'transcript'
+              ? 'bg-accent text-white hover:opacity-90'
+              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+          }`}
+        >
+          Transcript
         </button>
       </nav>
     </main>

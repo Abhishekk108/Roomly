@@ -193,6 +193,17 @@ export function useWebRTC(
         }))
         return
       }
+      if (message.type === 'transcript-update' && message.text) {
+        const segment: TranscriptSegment = {
+          speaker_id: message.speaker_id ?? 'unknown',
+          text: message.text,
+          start_time: message.start_time ?? 0,
+          end_time: message.end_time ?? 0,
+          created_at: message.created_at ?? new Date().toISOString(),
+        }
+        setTranscript((current) => [...current, segment])
+        return
+      }
       if (!userId) return
       if (message.type === 'user-joined') {
         createPeer(userId, currentUserId < userId)
@@ -217,6 +228,12 @@ export function useWebRTC(
       peers.forEach((peer) => peer.close())
       peers.clear()
       setRemotePeers([])
+      if (chunkIntervalRef.current) {
+        clearInterval(chunkIntervalRef.current)
+        chunkIntervalRef.current = null
+      }
+      recorderRef.current?.stop()
+      recorderRef.current = null
     }
   }, [closePeer, createPeer, currentUserId, roomCode, send, token])
 
@@ -321,6 +338,46 @@ export function useWebRTC(
     }
   }, [isMuted, isScreenSharing, isVideoOff, sendStatus])
 
+  const startTranscription = useCallback(() => {
+    const audioTracks = localStreamRef.current?.getAudioTracks()
+    if (!audioTracks || audioTracks.length === 0) return
+
+    const audioStream = new MediaStream(audioTracks)
+    setIsTranscribing(true)
+
+    const startChunk = () => {
+      const recorder = new MediaRecorder(audioStream, {
+        mimeType: MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '',
+      })
+      recorderRef.current = recorder
+      recorder.ondataavailable = async (event) => {
+        if (event.data.size > 0 && socketRef.current?.readyState === WebSocket.OPEN) {
+          const base64 = await blobToBase64(event.data)
+          send({ type: 'audio-chunk', data: base64, mime_type: 'audio/webm' })
+        }
+      }
+      recorder.start()
+    }
+
+    startChunk()
+    chunkIntervalRef.current = setInterval(() => {
+      recorderRef.current?.stop()
+      startChunk()
+    }, AUDIO_CHUNK_INTERVAL)
+  }, [send])
+
+  const stopTranscription = useCallback(() => {
+    if (chunkIntervalRef.current) {
+      clearInterval(chunkIntervalRef.current)
+      chunkIntervalRef.current = null
+    }
+    recorderRef.current?.stop()
+    recorderRef.current = null
+    setIsTranscribing(false)
+  }, [])
+
   return {
     connectionState,
     localStream,
@@ -331,9 +388,13 @@ export function useWebRTC(
     isMuted,
     isVideoOff,
     isScreenSharing,
+    isTranscribing,
+    transcript,
     toggleAudio,
     toggleVideo,
     toggleScreenShare,
+    startTranscription,
+    stopTranscription,
     sendChatMessage: (message: string) => {
       if (!message.trim()) return
       send({ type: 'chat-message', message: message.trim() })
