@@ -8,6 +8,7 @@ from app.db.models.meeting import Meeting
 from app.db.models.transcript import Transcript
 from app.db.models.user import User
 from app.schemas.chat import ChatMessageResponse
+from app.schemas.summary import SummaryResponse
 from app.schemas.transcript import TranscriptSegmentResponse
 
 router = APIRouter(prefix="/api/meetings", tags=["meetings"])

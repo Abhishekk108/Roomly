@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 
 from fastapi import WebSocket
 
+from app.ai.langgraph.graph import summary_graph
 from app.ai.whisper.transcriber import transcribe_audio
 from app.core.config import get_settings
 from app.db.models.chat_message import ChatMessage
 from app.db.models.meeting import Meeting
+from app.db.models.summary import ActionItem, Summary
 from app.db.models.transcript import Transcript
 from app.websocket.connection_manager import ConnectionManager
 
@@ -16,6 +18,88 @@ logger = logging.getLogger(__name__)
 SIGNALING_TYPES = frozenset({"offer", "answer", "ice-candidate"})
 ROOM_EVENTS = frozenset({"chat-message", "participant-status", "audio-chunk"})
 SUPPORTED_MESSAGE_TYPES = SIGNALING_TYPES | ROOM_EVENTS
+
+_RECENT_SEGMENT_COUNT = 10
+
+
+async def _update_meeting_summary(
+    manager: ConnectionManager,
+    room_code: str,
+    meeting_id: str,
+) -> None:
+    """Run the LangGraph summary pipeline and broadcast the result.
+
+    Fetches recent transcript segments, invokes the summary graph, upserts
+    the Summary document, and broadcasts a ``summary-update`` WebSocket
+    message to all participants.  Errors are logged but never raised so
+    summary failures don't disrupt the meeting.
+    """
+    try:
+        segments = (
+            await Transcript.find(Transcript.meeting_id == meeting_id)
+            .sort(-Transcript.start_time)
+            .limit(_RECENT_SEGMENT_COUNT)
+            .to_list()
+        )
+        segments.reverse()
+        transcript_text = "\n".join(seg.text for seg in segments)
+
+        summary = await Summary.find_one(Summary.meeting_id == meeting_id)
+        is_new = summary is None
+        if is_new:
+            summary = Summary(meeting_id=meeting_id)
+
+        result = await summary_graph.ainvoke(
+            {
+                "meeting_id": meeting_id,
+                "transcript_text": transcript_text,
+                "live_summary": summary.live_summary,
+                "action_items": [item.model_dump() for item in summary.action_items],
+                "decisions": list(summary.decisions),
+            }
+        )
+
+        summary.live_summary = result.get("live_summary", summary.live_summary)
+
+        # Merge action items (deduplicate by text)
+        existing_texts = {item.text for item in summary.action_items}
+        for item_data in result.get("action_items", []):
+            text = item_data.get("text", "")
+            if text and text not in existing_texts:
+                summary.action_items.append(
+                    ActionItem(text=text, owner=item_data.get("owner"))
+                )
+                existing_texts.add(text)
+
+        # Merge decisions (deduplicate)
+        for decision in result.get("decisions", []):
+            if decision and decision not in summary.decisions:
+                summary.decisions.append(decision)
+
+        summary.updated_at = datetime.now(timezone.utc)
+        if is_new:
+            await summary.insert()
+        else:
+            await summary.save()
+
+        await manager.broadcast(
+            room_code,
+            {
+                "type": "summary-update",
+                "live_summary": summary.live_summary,
+                "action_items": [
+                    {
+                        "text": item.text,
+                        "owner": item.owner,
+                        "status": item.status,
+                    }
+                    for item in summary.action_items
+                ],
+                "decisions": list(summary.decisions),
+            },
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Summary update failed: %s", exc)
 
 
 async def _process_audio_chunk(
@@ -78,6 +162,9 @@ async def _process_audio_chunk(
             "created_at": transcript.created_at.isoformat(),
         },
     )
+
+    # Trigger the LangGraph summary pipeline
+    await _update_meeting_summary(manager, room_code, str(meeting.id))
 
 
 async def relay_signaling_message(
