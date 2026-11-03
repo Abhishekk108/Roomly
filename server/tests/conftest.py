@@ -3,7 +3,7 @@ from beanie import init_beanie
 from httpx import ASGITransport, AsyncClient
 from mongomock_motor import AsyncMongoMockClient
 
-from app.db.models import ChatMessage, Meeting, Transcript, User
+from app.db.models import ChatMessage, Meeting, Summary, Transcript, User
 from app.main import app
 
 
@@ -12,7 +12,7 @@ async def client():
     mongo_client = AsyncMongoMockClient()
     await init_beanie(
         database=mongo_client["roomly_test"],
-        document_models=[User, Meeting, ChatMessage, Transcript],
+        document_models=[User, Meeting, ChatMessage, Transcript, Summary],
     )
     async with AsyncClient(
         transport=ASGITransport(app=app),
