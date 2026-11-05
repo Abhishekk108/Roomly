@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.deps import get_current_user
 from app.db.models.chat_message import ChatMessage
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Transcript
 from app.db.models.user import User
 from app.schemas.chat import ChatMessageResponse
@@ -76,3 +77,36 @@ async def get_meeting_transcript(
         )
         for segment in segments
     ]
+
+
+@router.get("/{meeting_id}/summary", response_model=SummaryResponse)
+async def get_meeting_summary(
+    meeting_id: str,
+    _: Annotated[User, Depends(get_current_user)],
+) -> SummaryResponse:
+    meeting = await Meeting.get(meeting_id)
+    if meeting is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Meeting not found",
+        )
+
+    summary = await Summary.find_one(Summary.meeting_id == str(meeting.id))
+    if summary is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Summary not found",
+        )
+
+    return SummaryResponse(
+        id=str(summary.id),
+        meeting_id=str(summary.meeting_id),
+        live_summary=summary.live_summary,
+        final_summary=summary.final_summary,
+        action_items=[
+            {"text": item.text, "owner": item.owner, "status": item.status}
+            for item in summary.action_items
+        ],
+        decisions=list(summary.decisions),
+        updated_at=summary.updated_at,
+    )

@@ -113,11 +113,13 @@ async def test_process_audio_chunk_transcribes_broadcasts_and_persists(client) -
     ):
         await _process_audio_chunk(manager, room_code, message, get_settings())
 
-    assert len(manager.broadcasts) == 1
-    update = manager.broadcasts[0]
-    assert update["type"] == "transcript-update"
-    assert update["text"] == "This is a test transcription"
-    assert update["speaker_id"] == host_id
+    # First broadcast: transcript-update
+    assert manager.broadcasts[0]["type"] == "transcript-update"
+    assert manager.broadcasts[0]["text"] == "This is a test transcription"
+    assert manager.broadcasts[0]["speaker_id"] == host_id
+
+    # Second broadcast: summary-update (triggered after transcript)
+    assert manager.broadcasts[1]["type"] == "summary-update"
 
     history = await client.get(
         f"/api/meetings/{meeting_id}/transcript",
