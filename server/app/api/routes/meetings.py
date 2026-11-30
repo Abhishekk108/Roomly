@@ -1,11 +1,14 @@
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.ai.langgraph.graph import summary_graph
+from app.ai.langgraph.nodes import generate_final_summary
 from app.api.deps import get_current_user
 from app.db.models.chat_message import ChatMessage
 from app.db.models.meeting import Meeting
-from app.db.models.summary import Summary
+from app.db.models.summary import ActionItem, Summary
 from app.db.models.transcript import Transcript
 from app.db.models.user import User
 from app.schemas.chat import ChatMessageResponse
@@ -97,6 +100,79 @@ async def get_meeting_summary(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Summary not found",
         )
+
+    return SummaryResponse(
+        id=str(summary.id),
+        meeting_id=str(summary.meeting_id),
+        live_summary=summary.live_summary,
+        final_summary=summary.final_summary,
+        action_items=[
+            {"text": item.text, "owner": item.owner, "status": item.status}
+            for item in summary.action_items
+        ],
+        decisions=list(summary.decisions),
+        updated_at=summary.updated_at,
+    )
+
+
+@router.post("/{meeting_id}/summary/finalize", response_model=SummaryResponse)
+async def finalize_meeting_summary(
+    meeting_id: str,
+    _: Annotated[User, Depends(get_current_user)],
+) -> SummaryResponse:
+    meeting = await Meeting.get(meeting_id)
+    if meeting is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Meeting not found",
+        )
+
+    segments = (
+        await Transcript.find(Transcript.meeting_id == meeting_id)
+        .sort(Transcript.start_time)
+        .to_list()
+    )
+    transcript_text = "\n".join(segment.text for segment in segments)
+
+    summary = await Summary.find_one(Summary.meeting_id == meeting_id)
+    is_new = summary is None
+    if summary is None:
+        summary = Summary(meeting_id=meeting_id)
+
+    graph_result = await summary_graph.ainvoke(
+        {
+            "meeting_id": meeting_id,
+            "transcript_text": transcript_text,
+            "live_summary": summary.live_summary,
+            "action_items": [item.model_dump() for item in summary.action_items],
+            "decisions": list(summary.decisions),
+        }
+    )
+    summary.live_summary = graph_result.get("live_summary", summary.live_summary)
+
+    existing_texts = {item.text for item in summary.action_items}
+    for item_data in graph_result.get("action_items", []):
+        text = item_data.get("text", "")
+        if text and text not in existing_texts:
+            summary.action_items.append(
+                ActionItem(text=text, owner=item_data.get("owner"))
+            )
+            existing_texts.add(text)
+
+    for decision in graph_result.get("decisions", []):
+        if decision and decision not in summary.decisions:
+            summary.decisions.append(decision)
+
+    summary.final_summary = await generate_final_summary(
+        transcript_text,
+        summary.live_summary,
+    )
+    summary.updated_at = datetime.now(timezone.utc)
+
+    if is_new:
+        await summary.insert()
+    else:
+        await summary.save()
 
     return SummaryResponse(
         id=str(summary.id),

@@ -1,13 +1,9 @@
-import base64
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.core.config import get_settings
 from app.db.models.summary import ActionItem, Summary
-from app.main import app
-from app.websocket.handlers import _process_audio_chunk, _update_meeting_summary
+from app.websocket.handlers import _update_meeting_summary
 
 
 class _RecordingManager:
@@ -162,6 +158,65 @@ async def test_update_meeting_summary_persists_and_broadcasts(client) -> None:
     assert "shipping the feature" in data["live_summary"]
     assert len(data["action_items"]) == 1
     assert data["decisions"][0] == "Feature will ship next week."
+
+
+@pytest.mark.asyncio
+async def test_finalize_meeting_summary_persists_final_result(client) -> None:
+    host = await client.post(
+        "/api/auth/register",
+        json={
+            "name": "Host",
+            "email": "finalize-summary-host@example.com",
+            "password": "password123",
+        },
+    )
+    host_token = host.json()["access_token"]
+    host_headers = {"Authorization": f"Bearer {host_token}"}
+
+    room = await client.post(
+        "/api/rooms",
+        json={"title": "Finalize summary test"},
+        headers=host_headers,
+    )
+    meeting_id = room.json()["id"]
+
+    from app.db.models.transcript import Transcript
+
+    await Transcript(
+        meeting_id=meeting_id,
+        speaker_id=host.json()["user"]["id"],
+        text="The team decided to ship on Friday.",
+        start_time=0.0,
+        end_time=5.0,
+    ).insert()
+
+    async def mock_ainvoke(state):
+        return {
+            "live_summary": "The team discussed the Friday release.",
+            "action_items": [{"text": "Prepare the release", "owner": "Alice"}],
+            "decisions": ["Ship on Friday."],
+        }
+
+    with (
+        patch("app.api.routes.meetings.summary_graph") as mock_graph,
+        patch(
+            "app.api.routes.meetings.generate_final_summary",
+            new_callable=AsyncMock,
+            return_value="Final: The team decided to ship on Friday.",
+        ),
+    ):
+        mock_graph.ainvoke = AsyncMock(side_effect=mock_ainvoke)
+        response = await client.post(
+            f"/api/meetings/{meeting_id}/summary/finalize",
+            headers=host_headers,
+        )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["final_summary"] == "Final: The team decided to ship on Friday."
+    assert data["live_summary"] == "The team discussed the Friday release."
+    assert data["action_items"][0]["text"] == "Prepare the release"
+    assert data["decisions"][0] == "Ship on Friday."
 
 
 @pytest.mark.asyncio

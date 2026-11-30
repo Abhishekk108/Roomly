@@ -9,6 +9,7 @@ export type SignalingMessage = {
     | 'participant-status'
     | 'audio-chunk'
     | 'transcript-update'
+    | 'summary-update'
     | 'error'
   user_id?: string
   sender_id?: string
@@ -25,6 +26,9 @@ export type SignalingMessage = {
   data?: string
   mime_type?: string
   speaker_id?: string
+  live_summary?: string
+  action_items?: Array<{ text: string; owner?: string | null; status?: string }>
+  decisions?: string[]
 }
 
 export function createMeetingSocket(

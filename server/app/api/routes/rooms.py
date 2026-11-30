@@ -1,11 +1,12 @@
 import secrets
 import string
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.deps import get_current_user
-from app.db.models.meeting import Meeting
+from app.db.models.meeting import Meeting, MeetingStatus
 from app.db.models.user import User
 from app.schemas.rooms import CreateRoomRequest, RoomResponse
 
@@ -81,4 +82,28 @@ async def join_room(
     if user_id not in room.participant_ids:
         room.participant_ids.append(user_id)
         await room.save()
+    return to_room_response(room)
+
+
+@router.post("/{code}/end", response_model=RoomResponse)
+async def end_room(
+    code: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> RoomResponse:
+    room = await Meeting.find_one(Meeting.room_code == code.upper())
+    if room is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Room not found",
+        )
+    if room.host_id != str(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the host can end this meeting",
+        )
+
+    room.status = MeetingStatus.ended
+    room.ended_at = datetime.now(timezone.utc)
+    room.updated_at = datetime.now(timezone.utc)
+    await room.save()
     return to_room_response(room)

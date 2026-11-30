@@ -31,6 +31,12 @@ ACTION_ITEMS_SYSTEM = (
     "Only include explicit action items and decisions, not general discussion."
 )
 
+FINAL_SUMMARY_SYSTEM = (
+    "You are a meeting assistant that produces a concise final meeting summary. "
+    "Use the full transcript, preserve the main discussion points, decisions, "
+    "and outcomes, and return plain prose in under 500 words."
+)
+
 
 def _get_groq_client():
     """Return a lazily-initialised async Groq client (cached)."""
@@ -116,3 +122,38 @@ async def extract_action_items(state: GraphState) -> dict:
             "action_items": state.get("action_items", []),
             "decisions": state.get("decisions", []),
         }
+
+
+async def generate_final_summary(
+    transcript_text: str,
+    existing_summary: str = "",
+) -> str:
+    """Generate a final prose summary from the complete transcript."""
+    settings = get_settings()
+    if not transcript_text.strip():
+        return existing_summary
+    if not settings.groq_api_key:
+        return existing_summary
+
+    try:
+        client = _get_groq_client()
+        completion = await client.chat.completions.create(
+            model=settings.groq_model,
+            messages=[
+                {"role": "system", "content": FINAL_SUMMARY_SYSTEM},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Existing rolling summary:\n{existing_summary or '(none)'}\n\n"
+                        f"Full transcript:\n{transcript_text}\n\n"
+                        "Final summary:"
+                    ),
+                },
+            ],
+            temperature=0.2,
+            max_tokens=700,
+        )
+        return completion.choices[0].message.content.strip()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Final summary generation failed: %s", exc)
+        return existing_summary

@@ -253,18 +253,18 @@ Turn the raw transcript into structured, useful output: rolling summaries, a fin
 ### Developer Tasks
 - [ ] Create a Groq API key
 - [ ] Add `GROQ_API_KEY` to `server/.env`
-- [ ] Add `langgraph`, `langchain-groq` (or `groq`), and `pydantic` to `requirements.txt` and install them
-- [ ] Configure the Groq Llama 3.3 model name in `server/app/core/config.py`
-- [ ] Write and iterate on summarization and extraction prompt templates
+- [x] Add `langgraph`, `langchain-groq` (or `groq`), and `pydantic` to `requirements.txt` and install them
+- [x] Configure the Groq Llama 3.3 model name in `server/app/core/config.py`
+- [x] Write and iterate on summarization and extraction prompt templates
 - [ ] Add rate-limit/error handling around Groq API calls (retries, backoff) using a library like `tenacity`
-- [ ] Add the MongoDB index on `summaries.meeting_id` (unique) — declare via Beanie `Settings`
+- [x] Add the MongoDB index on `summaries.meeting_id` (unique) — declare via Beanie `Settings`
 
 ### Checklist
-- [ ] Live summary updates at a reasonable cadence during the call
-- [ ] Final summary is generated correctly at meeting end
-- [ ] Action items are extracted with reasonable accuracy
-- [ ] Decisions are correctly identified and logged
-- [ ] Summary/action item data is persisted and retrievable via the REST API
+- [x] Live summary updates at a reasonable cadence during the call
+- [x] Final summary is generated correctly at meeting end
+- [x] Action items are extracted with reasonable accuracy
+- [x] Decisions are correctly identified and logged
+- [x] Summary/action item data is persisted and retrievable via the REST API
 
 ---
 

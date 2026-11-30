@@ -63,6 +63,19 @@ export type TranscriptSegment = {
   created_at: string
 }
 
+export type ActionItem = {
+  text: string
+  owner?: string | null
+  status: string
+}
+
+export type MeetingSummary = {
+  live_summary: string
+  final_summary: string | null
+  action_items: ActionItem[]
+  decisions: string[]
+}
+
 export function useWebRTC(
   roomCode: string,
   token: string,
@@ -83,6 +96,13 @@ export function useWebRTC(
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [transcript, setTranscript] = useState<TranscriptSegment[]>([])
+  const [summary, setSummary] = useState<MeetingSummary>({
+    live_summary: '',
+    final_summary: null,
+    action_items: [],
+    decisions: [],
+  })
+  const [meetingId, setMeetingId] = useState<string | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunkIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -204,6 +224,21 @@ export function useWebRTC(
         setTranscript((current) => [...current, segment])
         return
       }
+      if (message.type === 'summary-update') {
+        setSummary((current) => ({
+          ...current,
+          live_summary: message.live_summary ?? current.live_summary,
+          action_items: (message.action_items ?? current.action_items).map(
+            (item) => ({
+              text: item.text,
+              owner: item.owner,
+              status: item.status ?? 'open',
+            }),
+          ),
+          decisions: message.decisions ?? current.decisions,
+        }))
+        return
+      }
       if (!userId) return
       if (message.type === 'user-joined') {
         createPeer(userId, currentUserId < userId)
@@ -272,10 +307,12 @@ export function useWebRTC(
         )
         if (!roomResponse.ok) return
         const room = (await roomResponse.json()) as { id: string }
+        if (active) setMeetingId(room.id)
 
-        const [chatResponse, transcriptResponse] = await Promise.all([
+        const [chatResponse, transcriptResponse, summaryResponse] = await Promise.all([
           fetch(`${baseUrl}/api/meetings/${room.id}/chat`, { headers }),
           fetch(`${baseUrl}/api/meetings/${room.id}/transcript`, { headers }),
+          fetch(`${baseUrl}/api/meetings/${room.id}/summary`, { headers }),
         ])
 
         if (!active) return
@@ -297,6 +334,10 @@ export function useWebRTC(
               created_at,
             })),
           )
+        }
+        if (summaryResponse.ok) {
+          const history = (await summaryResponse.json()) as MeetingSummary
+          setSummary(history)
         }
       } catch (error) {
         if (typeof console !== 'undefined') {
@@ -437,6 +478,37 @@ export function useWebRTC(
     setIsTranscribing(false)
   }, [])
 
+  const finalizeMeeting = useCallback(async () => {
+    stopTranscription()
+    if (!meetingId) return
+    const baseUrl =
+      import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+    try {
+      const response = await fetch(
+        `${baseUrl}/api/meetings/${meetingId}/summary/finalize`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      )
+      if (!response.ok) return
+      const finalized = (await response.json()) as MeetingSummary
+      setSummary(finalized)
+
+      await fetch(
+        `${baseUrl}/api/rooms/${encodeURIComponent(roomCode)}/end`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      )
+    } catch (error) {
+      if (typeof console !== 'undefined') {
+        console.warn('Could not finalize meeting summary:', error)
+      }
+    }
+  }, [meetingId, roomCode, stopTranscription, token])
+
   return {
     connectionState,
     localStream,
@@ -449,11 +521,13 @@ export function useWebRTC(
     isScreenSharing,
     isTranscribing,
     transcript,
+    summary,
     toggleAudio,
     toggleVideo,
     toggleScreenShare,
     startTranscription,
     stopTranscription,
+    finalizeMeeting,
     sendChatMessage: (message: string) => {
       if (!message.trim()) return
       send({ type: 'chat-message', message: message.trim() })

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { useWebRTC, type TranscriptSegment } from './useWebRTC'
+import {
+  useWebRTC,
+  type MeetingSummary,
+  type TranscriptSegment,
+} from './useWebRTC'
 
 type VideoTileProps = {
   stream: MediaStream
@@ -263,6 +267,85 @@ function TranscriptPanel({
   )
 }
 
+function SummaryPanel({
+  summary,
+  onFinalize,
+}: {
+  summary: MeetingSummary
+  onFinalize: () => Promise<void>
+}) {
+  return (
+    <div className="flex h-full flex-col overflow-y-auto">
+      <div className="flex items-center justify-between border-b border-border-subtle p-3">
+        <span className="text-sm font-medium text-primary">Meeting notes</span>
+        <button
+          type="button"
+          onClick={() => void onFinalize()}
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+        >
+          Finalize
+        </button>
+      </div>
+      <div className="space-y-5 p-4">
+        <section>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Live summary
+          </h3>
+          <p className="text-sm leading-6 text-primary">
+            {summary.live_summary || 'Summary updates will appear as transcript chunks are processed.'}
+          </p>
+        </section>
+        {summary.final_summary && (
+          <section>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Final summary
+            </h3>
+            <p className="text-sm leading-6 text-primary">{summary.final_summary}</p>
+          </section>
+        )}
+        <section>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Action items
+          </h3>
+          {summary.action_items.length === 0 ? (
+            <p className="text-sm text-gray-500">No action items yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {summary.action_items.map((item, index) => (
+                <li
+                  key={`${item.text}-${index}`}
+                  className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm"
+                >
+                  <span className="text-primary">{item.text}</span>
+                  {item.owner && (
+                    <span className="mt-1 block text-xs text-gray-400">
+                      Owner: {item.owner}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Decisions
+          </h3>
+          {summary.decisions.length === 0 ? (
+            <p className="text-sm text-gray-500">No decisions detected yet.</p>
+          ) : (
+            <ul className="list-disc space-y-2 pl-5 text-sm text-primary">
+              {summary.decisions.map((decision, index) => (
+                <li key={`${decision}-${index}`}>{decision}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
 type MeetingRoomProps = {
   roomCode: string
   token: string
@@ -286,16 +369,20 @@ export function MeetingRoom({
     isScreenSharing,
     isTranscribing,
     transcript,
+    summary,
     toggleAudio,
     toggleVideo,
     toggleScreenShare,
     startTranscription,
     stopTranscription,
+    finalizeMeeting,
     sendChatMessage,
   } = useWebRTC(roomCode, token, currentUserId)
 
   const [panelOpen, setPanelOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'chat' | 'people' | 'transcript'>('chat')
+  const [activeTab, setActiveTab] = useState<
+    'chat' | 'people' | 'transcript' | 'summary'
+  >('chat')
 
   const localDisplayStream = isScreenSharing ? screenStream : localStream
 
@@ -388,6 +475,17 @@ export function MeetingRoom({
               >
                 Transcript
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('summary')}
+                className={`flex-1 py-3 text-sm font-medium transition ${
+                  activeTab === 'summary'
+                    ? 'border-b-2 border-accent text-primary'
+                    : 'text-gray-400 hover:text-primary'
+                }`}
+              >
+                Summary
+              </button>
             </div>
             {activeTab === 'chat' ? (
               <ChatPanel
@@ -404,12 +502,17 @@ export function MeetingRoom({
                 isVideoOff={isVideoOff}
                 isScreenSharing={isScreenSharing}
               />
-            ) : (
+            ) : activeTab === 'transcript' ? (
               <TranscriptPanel
                 transcript={transcript}
                 isTranscribing={isTranscribing}
                 onStart={startTranscription}
                 onStop={stopTranscription}
+              />
+            ) : (
+              <SummaryPanel
+                summary={summary}
+                onFinalize={finalizeMeeting}
               />
             )}
           </aside>
