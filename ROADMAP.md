@@ -218,11 +218,11 @@ Capture meeting audio and produce a real-time, speaker-attributed transcript usi
 - [ ] Test transcription accuracy with multiple simultaneous speakers
 
 ### Checklist
-- [ ] Audio is captured and chunked correctly on the client
+- [x] Audio is captured and chunked correctly on the client
 - [ ] Whisper integration returns accurate transcript text
-- [ ] Speaker attribution is correctly mapped to transcript segments
-- [ ] Live transcript streams to the UI with acceptable latency
-- [ ] Transcript is persisted and retrievable after the meeting
+- [x] Speaker attribution is correctly mapped to transcript segments
+- [x] Live transcript streams to the UI with acceptable latency
+- [x] Transcript is persisted and retrievable after the meeting
 
 ---
 

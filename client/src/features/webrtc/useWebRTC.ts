@@ -257,6 +257,59 @@ export function useWebRTC(
     }
   }, [])
 
+  useEffect(() => {
+    if (!roomCode || !token) return
+    const baseUrl =
+      import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+    let active = true
+
+    void (async () => {
+      try {
+        const headers = { Authorization: `Bearer ${token}` }
+        const roomResponse = await fetch(
+          `${baseUrl}/api/rooms/${encodeURIComponent(roomCode)}`,
+          { headers },
+        )
+        if (!roomResponse.ok) return
+        const room = (await roomResponse.json()) as { id: string }
+
+        const [chatResponse, transcriptResponse] = await Promise.all([
+          fetch(`${baseUrl}/api/meetings/${room.id}/chat`, { headers }),
+          fetch(`${baseUrl}/api/meetings/${room.id}/transcript`, { headers }),
+        ])
+
+        if (!active) return
+
+        if (chatResponse.ok) {
+          const history = (await chatResponse.json()) as ChatMessage[]
+          setMessages(history)
+        }
+        if (transcriptResponse.ok) {
+          const history = (await transcriptResponse.json()) as Array<
+            TranscriptSegment & { meeting_id: string; id: string }
+          >
+          setTranscript(
+            history.map(({ speaker_id, text, start_time, end_time, created_at }) => ({
+              speaker_id,
+              text,
+              start_time,
+              end_time,
+              created_at,
+            })),
+          )
+        }
+      } catch (error) {
+        if (typeof console !== 'undefined') {
+          console.warn('Could not load meeting history:', error)
+        }
+      }
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [roomCode, token])
+
   const toggleAudio = useCallback(() => {
     const nextMuted = !isMuted
     localStream?.getAudioTracks().forEach((track) => {
@@ -346,16 +399,22 @@ export function useWebRTC(
     setIsTranscribing(true)
 
     const startChunk = () => {
-      const recorder = new MediaRecorder(audioStream, {
-        mimeType: MediaRecorder.isTypeSupported('audio/webm')
-          ? 'audio/webm'
-          : '',
-      })
+      const supportedMimeType =
+        ['audio/webm', 'audio/mp4', 'audio/ogg'].find((mimeType) =>
+          MediaRecorder.isTypeSupported(mimeType),
+        ) ?? ''
+      const recorder = supportedMimeType
+        ? new MediaRecorder(audioStream, { mimeType: supportedMimeType })
+        : new MediaRecorder(audioStream)
       recorderRef.current = recorder
       recorder.ondataavailable = async (event) => {
         if (event.data.size > 0 && socketRef.current?.readyState === WebSocket.OPEN) {
           const base64 = await blobToBase64(event.data)
-          send({ type: 'audio-chunk', data: base64, mime_type: 'audio/webm' })
+          send({
+            type: 'audio-chunk',
+            data: base64,
+            mime_type: supportedMimeType || event.data.type || 'audio/webm',
+          })
         }
       }
       recorder.start()
