@@ -1,5 +1,6 @@
 from typing import Annotated
 
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.ai.rag.answer import generate_grounded_answer
@@ -18,6 +19,11 @@ async def ask_ai(
     _: Annotated[User, Depends(get_current_user)],
 ) -> AskResponse:
     if payload.meeting_id:
+        if not ObjectId.is_valid(payload.meeting_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Meeting not found",
+            )
         meeting = await Meeting.get(payload.meeting_id)
         if meeting is None:
             raise HTTPException(
