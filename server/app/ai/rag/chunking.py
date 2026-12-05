@@ -10,7 +10,9 @@ _MIN_CHARS = 500
 _MAX_CHARS = 800
 
 
-def chunk_text(text: str, min_chars: int = _MIN_CHARS, max_chars: int = _MAX_CHARS) -> list[str]:
+def chunk_text(
+    text: str, min_chars: int = _MIN_CHARS, max_chars: int = _MAX_CHARS
+) -> list[str]:
     """Split *text* into chunks between *min_chars* and *max_chars*.
 
     Prefers sentence boundaries, then word boundaries, then hard cuts.

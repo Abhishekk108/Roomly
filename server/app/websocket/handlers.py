@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import WebSocket
 
 from app.ai.langgraph.graph import summary_graph
+from app.ai.rag.retrieval import index_transcript_chunk
 from app.ai.whisper.transcriber import transcribe_audio
 from app.core.config import get_settings
 from app.db.models.chat_message import ChatMessage
@@ -150,6 +151,13 @@ async def _process_audio_chunk(
         end_time=end_time,
     )
     await transcript.insert()
+
+    await index_transcript_chunk(
+        meeting_id=str(meeting.id),
+        speaker_id=speaker_id,
+        timestamp=start_time,
+        text=text,
+    )
 
     await manager.broadcast(
         room_code,

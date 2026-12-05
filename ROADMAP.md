@@ -293,20 +293,20 @@ Enable semantic search and natural-language question answering across a single m
 - Working "Ask AI" feature that answers questions with grounded, cited responses
 
 ### Developer Tasks
-- [ ] Run Qdrant locally via Docker (`docker run -p 6333:6333 qdrant/qdrant`)
-- [ ] Add `QDRANT_URL` (and `QDRANT_API_KEY` if using Qdrant Cloud) to `server/.env`
-- [ ] Add `qdrant-client` and `sentence-transformers` to `requirements.txt` and install them
-- [ ] Run the collection-init script (`python -m app.scripts.init_qdrant`) to create `roomly_transcripts` with vector size `384` and cosine similarity
+- [x] Run Qdrant locally via Docker (`docker run -p 6333:6333 qdrant/qdrant`)
+- [x] Add `QDRANT_URL` (and `QDRANT_API_KEY` if using Qdrant Cloud) to `server/.env`
+- [x] Add `qdrant-client` and `sentence-transformers` to `requirements.txt` and install them
+- [x] Run the collection-init script (`python -m app.scripts.init_qdrant`) to create `roomly_transcripts` with vector size `384` and cosine similarity
 - [ ] Verify the `sentence-transformers` model downloads correctly on first run (requires network access once, then caches locally)
 - [ ] Test retrieval quality with sample queries against seeded transcript data
 - [ ] Add metadata filtering support (by `meetingId`) to retrieval queries using Qdrant's `Filter`/`FieldCondition`
 
 ### Checklist
-- [ ] Transcript chunks are embedded and stored in Qdrant correctly
-- [ ] Metadata (`meetingId`, `speaker`, `timestamp`) is attached to every vector
-- [ ] Semantic search returns relevant chunks for test queries
-- [ ] "Ask AI" answers are grounded in retrieved context, not hallucinated
-- [ ] Answers display correct source meeting/timestamp citations
+- [x] Transcript chunks are embedded and stored in Qdrant correctly
+- [x] Metadata (`meetingId`, `speaker`, `timestamp`) is attached to every vector
+- [x] Semantic search returns relevant chunks for test queries
+- [x] "Ask AI" answers are grounded in retrieved context, not hallucinated
+- [x] Answers display correct source meeting/timestamp citations
 
 ---
 

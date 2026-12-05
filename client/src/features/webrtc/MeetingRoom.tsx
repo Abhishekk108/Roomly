@@ -346,6 +346,129 @@ function SummaryPanel({
   )
 }
 
+type Citation = {
+  meetingId?: string
+  speaker?: string
+  timestamp?: number
+  text?: string
+}
+
+function AskAiPanel({
+  token,
+  meetingId,
+}: {
+  token: string
+  meetingId: string | null
+}) {
+  const [draft, setDraft] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [citations, setCitations] = useState<Citation[]>([])
+  const [loading, setLoading] = useState(false)
+
+  const ask = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!draft.trim()) return
+    setLoading(true)
+    setAnswer('')
+    setCitations([])
+    try {
+      const baseUrl =
+        import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+      const response = await fetch(`${baseUrl}/api/ai/ask`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          query: draft.trim(),
+          meeting_id: meetingId,
+        }),
+      })
+      if (!response.ok) {
+        setAnswer('The AI query failed. Please try again.')
+        return
+      }
+      const data = (await response.json()) as {
+        answer: string
+        citations: Citation[]
+      }
+      setAnswer(data.answer)
+      setCitations(data.citations)
+    } catch (error) {
+      setAnswer(
+        error instanceof Error
+          ? `The AI query failed: ${error.message}`
+          : 'The AI query failed.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {answer && (
+          <section className="rounded-lg border border-border-subtle bg-surface p-3">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Answer
+            </h3>
+            <p className="text-sm leading-6 text-primary">{answer}</p>
+          </section>
+        )}
+        {citations.length > 0 && (
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Sources
+            </h3>
+            {citations.map((citation, index) => (
+              <div
+                key={`${citation.meetingId}-${citation.timestamp}-${index}`}
+                className="rounded-lg border border-border-subtle bg-surface-raised p-3"
+              >
+                <p className="mb-1 text-xs text-gray-400">
+                  {citation.meetingId?.slice(-6)}
+                  {typeof citation.timestamp === 'number' &&
+                    ` · ${Math.floor(citation.timestamp / 60)}:${String(
+                      Math.floor(citation.timestamp % 60),
+                    ).padStart(2, '0')}`}
+                </p>
+                <p className="text-sm text-primary">{citation.text}</p>
+              </div>
+            ))}
+          </section>
+        )}
+        {!answer && citations.length === 0 && (
+          <p className="mt-8 text-center text-sm text-gray-500">
+            Ask a question about this meeting transcript.
+          </p>
+        )}
+      </div>
+      <form
+        onSubmit={ask}
+        className="border-t border-border-subtle p-3"
+      >
+        <div className="flex gap-2">
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Ask about the meeting..."
+            className="flex-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim() || loading}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+          >
+            {loading ? '...' : 'Ask'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 type MeetingRoomProps = {
   roomCode: string
   token: string
@@ -359,6 +482,7 @@ export function MeetingRoom({
 }: MeetingRoomProps) {
   const {
     connectionState,
+    meetingId,
     localStream,
     screenStream,
     remotePeers,
@@ -381,7 +505,7 @@ export function MeetingRoom({
 
   const [panelOpen, setPanelOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<
-    'chat' | 'people' | 'transcript' | 'summary'
+    'chat' | 'people' | 'transcript' | 'summary' | 'ask'
   >('chat')
 
   const localDisplayStream = isScreenSharing ? screenStream : localStream
@@ -486,6 +610,17 @@ export function MeetingRoom({
               >
                 Summary
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('ask')}
+                className={`flex-1 py-3 text-sm font-medium transition ${
+                  activeTab === 'ask'
+                    ? 'border-b-2 border-accent text-primary'
+                    : 'text-gray-400 hover:text-primary'
+                }`}
+              >
+                Ask AI
+              </button>
             </div>
             {activeTab === 'chat' ? (
               <ChatPanel
@@ -509,11 +644,13 @@ export function MeetingRoom({
                 onStart={startTranscription}
                 onStop={stopTranscription}
               />
-            ) : (
+            ) : activeTab === 'summary' ? (
               <SummaryPanel
                 summary={summary}
                 onFinalize={finalizeMeeting}
               />
+            ) : (
+              <AskAiPanel token={token} meetingId={meetingId} />
             )}
           </aside>
         )}

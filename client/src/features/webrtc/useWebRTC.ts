@@ -511,6 +511,7 @@ export function useWebRTC(
 
   return {
     connectionState,
+    meetingId,
     localStream,
     screenStream,
     remotePeers,

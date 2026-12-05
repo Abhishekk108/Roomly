@@ -116,10 +116,10 @@ async def retrieve_context(
         )
 
     try:
-        results = await asyncio.to_thread(
-            client.search,
+        response = await asyncio.to_thread(
+            client.query_points,
             collection_name="roomly_transcripts",
-            query_vector=query_embedding,
+            query=query_embedding,
             query_filter=query_filter,
             limit=limit,
             with_payload=True,
@@ -132,7 +132,7 @@ async def retrieve_context(
                 "text": result.payload.get("text"),
                 "score": result.score,
             }
-            for result in results
+            for result in response.points
             if result.payload
         ]
     except Exception as exc:  # noqa: BLE001
