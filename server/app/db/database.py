@@ -9,7 +9,7 @@ from app.db.models import ChatMessage, Meeting, Summary, Transcript, User
 
 
 @asynccontextmanager
-async def database_lifespan() -> AsyncGenerator[None, None]:
+async def database_lifespan(*_: object, **__: object) -> AsyncGenerator[None, None]:
     settings = get_settings()
     client = AsyncIOMotorClient(
         settings.mongodb_uri,
