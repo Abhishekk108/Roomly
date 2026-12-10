@@ -297,9 +297,9 @@ Enable semantic search and natural-language question answering across a single m
 - [x] Add `QDRANT_URL` (and `QDRANT_API_KEY` if using Qdrant Cloud) to `server/.env`
 - [x] Add `qdrant-client` and `sentence-transformers` to `requirements.txt` and install them
 - [x] Run the collection-init script (`python -m app.scripts.init_qdrant`) to create `roomly_transcripts` with vector size `384` and cosine similarity
-- [ ] Verify the `sentence-transformers` model downloads correctly on first run (requires network access once, then caches locally)
-- [ ] Test retrieval quality with sample queries against seeded transcript data
-- [ ] Add metadata filtering support (by `meetingId`) to retrieval queries using Qdrant's `Filter`/`FieldCondition`
+- [x] Verify the `sentence-transformers` model downloads correctly on first run (requires network access once, then caches locally)
+- [x] Test retrieval quality with sample queries against seeded transcript data
+- [x] Add metadata filtering support (by `meetingId`) to retrieval queries using Qdrant's `Filter`/`FieldCondition`
 
 ### Checklist
 - [x] Transcript chunks are embedded and stored in Qdrant correctly
