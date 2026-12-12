@@ -85,8 +85,8 @@ function ChatPanel({ messages, currentUserId, onSend }: ChatPanelProps) {
                 <div
                   className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
                     isOwn
-                      ? 'bg-accent/20 text-primary'
-                      : 'bg-surface-raised text-primary'
+                      ? 'bg-accent/20 text-foreground'
+                      : 'bg-surface-raised text-foreground'
                   }`}
                 >
                   {!isOwn && (
@@ -117,7 +117,7 @@ function ChatPanel({ messages, currentUserId, onSend }: ChatPanelProps) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Type a message..."
-            className="flex-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent"
+            className="flex-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-accent"
           />
           <button
             type="submit"
@@ -162,7 +162,9 @@ function ParticipantsPanel({
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-medium text-white">
             You
           </span>
-          <span className="text-sm text-primary">{currentUserId.slice(-6)}</span>
+          <span className="text-sm text-foreground">
+            {currentUserId.slice(-6)}
+          </span>
         </div>
         <div className="flex items-center gap-3">
           {isScreenSharing && <span className="text-xs text-accent">Sharing</span>}
@@ -190,7 +192,7 @@ function ParticipantsPanel({
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-raised text-xs font-medium text-gray-300">
                   {peerId.slice(-2)}
                 </span>
-                <span className="text-sm text-primary">{peerId.slice(-6)}</span>
+                <span className="text-sm text-foreground">{peerId.slice(-6)}</span>
               </div>
               <div className="flex items-center gap-3">
                 {status?.screen_sharing && (
@@ -228,7 +230,7 @@ function TranscriptPanel({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border-subtle p-3">
-        <span className="text-sm font-medium text-primary">
+        <span className="text-sm font-medium text-foreground">
           {isTranscribing ? 'Transcribing' : 'Transcription off'}
         </span>
         <button
@@ -258,7 +260,7 @@ function TranscriptPanel({
                 {Math.floor(seg.start_time / 60)}:
                 {String(Math.floor(seg.start_time % 60)).padStart(2, '0')}
               </p>
-              <p className="text-sm text-primary">{seg.text}</p>
+              <p className="text-sm text-foreground">{seg.text}</p>
             </div>
           ))
         )}
@@ -277,7 +279,7 @@ function SummaryPanel({
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <div className="flex items-center justify-between border-b border-border-subtle p-3">
-        <span className="text-sm font-medium text-primary">Meeting notes</span>
+        <span className="text-sm font-medium text-foreground">Meeting notes</span>
         <button
           type="button"
           onClick={() => void onFinalize()}
@@ -291,7 +293,7 @@ function SummaryPanel({
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             Live summary
           </h3>
-          <p className="text-sm leading-6 text-primary">
+          <p className="text-sm leading-6 text-foreground">
             {summary.live_summary || 'Summary updates will appear as transcript chunks are processed.'}
           </p>
         </section>
@@ -300,7 +302,7 @@ function SummaryPanel({
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
               Final summary
             </h3>
-            <p className="text-sm leading-6 text-primary">{summary.final_summary}</p>
+            <p className="text-sm leading-6 text-foreground">{summary.final_summary}</p>
           </section>
         )}
         <section>
@@ -316,7 +318,7 @@ function SummaryPanel({
                   key={`${item.text}-${index}`}
                   className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm"
                 >
-                  <span className="text-primary">{item.text}</span>
+                  <span className="text-foreground">{item.text}</span>
                   {item.owner && (
                     <span className="mt-1 block text-xs text-gray-400">
                       Owner: {item.owner}
@@ -334,7 +336,7 @@ function SummaryPanel({
           {summary.decisions.length === 0 ? (
             <p className="text-sm text-gray-500">No decisions detected yet.</p>
           ) : (
-            <ul className="list-disc space-y-2 pl-5 text-sm text-primary">
+            <ul className="list-disc space-y-2 pl-5 text-sm text-foreground">
               {summary.decisions.map((decision, index) => (
                 <li key={`${decision}-${index}`}>{decision}</li>
               ))}
@@ -414,7 +416,7 @@ function AskAiPanel({
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
               Answer
             </h3>
-            <p className="text-sm leading-6 text-primary">{answer}</p>
+            <p className="text-sm leading-6 text-foreground">{answer}</p>
           </section>
         )}
         {citations.length > 0 && (
@@ -434,7 +436,7 @@ function AskAiPanel({
                       Math.floor(citation.timestamp % 60),
                     ).padStart(2, '0')}`}
                 </p>
-                <p className="text-sm text-primary">{citation.text}</p>
+                <p className="text-sm text-foreground">{citation.text}</p>
               </div>
             ))}
           </section>
@@ -454,7 +456,7 @@ function AskAiPanel({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Ask about the meeting..."
-            className="flex-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent"
+            className="flex-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-accent"
           />
           <button
             type="submit"
@@ -511,7 +513,7 @@ export function MeetingRoom({
   const localDisplayStream = isScreenSharing ? screenStream : localStream
 
   return (
-    <main className="flex h-screen flex-col bg-primary text-primary">
+    <main className="flex h-screen flex-col bg-primary text-foreground">
       <header className="flex items-center justify-between border-b border-border-subtle px-6 py-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-gray-400">
@@ -571,8 +573,8 @@ export function MeetingRoom({
                 onClick={() => setActiveTab('chat')}
                 className={`flex-1 py-3 text-sm font-medium transition ${
                   activeTab === 'chat'
-                    ? 'border-b-2 border-accent text-primary'
-                    : 'text-gray-400 hover:text-primary'
+                    ? 'border-b-2 border-accent text-foreground'
+                    : 'text-secondary hover:text-foreground'
                 }`}
               >
                 Chat
@@ -582,8 +584,8 @@ export function MeetingRoom({
                 onClick={() => setActiveTab('people')}
                 className={`flex-1 py-3 text-sm font-medium transition ${
                   activeTab === 'people'
-                    ? 'border-b-2 border-accent text-primary'
-                    : 'text-gray-400 hover:text-primary'
+                    ? 'border-b-2 border-accent text-foreground'
+                    : 'text-secondary hover:text-foreground'
                 }`}
               >
                 People
@@ -593,8 +595,8 @@ export function MeetingRoom({
                 onClick={() => setActiveTab('transcript')}
                 className={`flex-1 py-3 text-sm font-medium transition ${
                   activeTab === 'transcript'
-                    ? 'border-b-2 border-accent text-primary'
-                    : 'text-gray-400 hover:text-primary'
+                    ? 'border-b-2 border-accent text-foreground'
+                    : 'text-secondary hover:text-foreground'
                 }`}
               >
                 Transcript
@@ -604,8 +606,8 @@ export function MeetingRoom({
                 onClick={() => setActiveTab('summary')}
                 className={`flex-1 py-3 text-sm font-medium transition ${
                   activeTab === 'summary'
-                    ? 'border-b-2 border-accent text-primary'
-                    : 'text-gray-400 hover:text-primary'
+                    ? 'border-b-2 border-accent text-foreground'
+                    : 'text-secondary hover:text-foreground'
                 }`}
               >
                 Summary
@@ -615,8 +617,8 @@ export function MeetingRoom({
                 onClick={() => setActiveTab('ask')}
                 className={`flex-1 py-3 text-sm font-medium transition ${
                   activeTab === 'ask'
-                    ? 'border-b-2 border-accent text-primary'
-                    : 'text-gray-400 hover:text-primary'
+                    ? 'border-b-2 border-accent text-foreground'
+                    : 'text-secondary hover:text-foreground'
                 }`}
               >
                 Ask AI
@@ -667,7 +669,7 @@ export function MeetingRoom({
           className={`rounded-full px-4 py-2 text-sm transition ${
             isMuted
               ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
-              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+              : 'bg-surface-raised text-foreground hover:bg-border-subtle'
           }`}
         >
           {isMuted ? 'Unmute' : 'Mute'}
@@ -679,7 +681,7 @@ export function MeetingRoom({
           className={`rounded-full px-4 py-2 text-sm transition ${
             isVideoOff
               ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
-              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+              : 'bg-surface-raised text-foreground hover:bg-border-subtle'
           }`}
         >
           {isVideoOff ? 'Cam On' : 'Cam Off'}
@@ -691,7 +693,7 @@ export function MeetingRoom({
           className={`rounded-full px-4 py-2 text-sm transition ${
             isScreenSharing
               ? 'bg-accent text-white hover:opacity-90'
-              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+              : 'bg-surface-raised text-foreground hover:bg-border-subtle'
           }`}
         >
           {isScreenSharing ? 'Stop Share' : 'Share Screen'}
@@ -706,7 +708,7 @@ export function MeetingRoom({
           className={`rounded-full px-4 py-2 text-sm transition ${
             panelOpen && activeTab === 'chat'
               ? 'bg-accent text-white hover:opacity-90'
-              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+              : 'bg-surface-raised text-foreground hover:bg-border-subtle'
           }`}
         >
           Chat
@@ -721,7 +723,7 @@ export function MeetingRoom({
           className={`rounded-full px-4 py-2 text-sm transition ${
             panelOpen && activeTab === 'transcript'
               ? 'bg-accent text-white hover:opacity-90'
-              : 'bg-surface-raised text-primary hover:bg-border-subtle'
+              : 'bg-surface-raised text-foreground hover:bg-border-subtle'
           }`}
         >
           Transcript

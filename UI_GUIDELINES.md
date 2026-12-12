@@ -22,7 +22,7 @@ Core tenets:
 | `bg-surface` | `#13161D` | Card / panel surfaces |
 | `bg-surface-raised` | `#1B1F29` | Modals, popovers, elevated surfaces |
 | `border-subtle` | `#242832` | Default borders/dividers |
-| `text-primary` | `#F5F6F8` | Primary text |
+| `text-foreground` | `#F5F6F8` | Primary text |
 | `text-secondary` | `#9CA3AF` | Secondary/muted text |
 | `text-tertiary` | `#6B7280` | Placeholder/disabled text |
 | `accent-primary` | `#6366F1` | Primary indigo accent (buttons, links, active states) |
@@ -34,6 +34,11 @@ Core tenets:
 | `ai-highlight` | `#818CF8` | Used to visually mark AI-generated content |
 
 Light mode uses the same accent values against a `#FFFFFF` / `#F7F8FA` background, but dark mode is the primary, default experience.
+
+In Tailwind, `bg-primary` is the dark app background and `text-foreground` is
+the light primary text color. Keep these separate: a single Tailwind color key
+is used by both background and text utilities, so `text-primary` would resolve
+to the dark background color.
 
 ## Typography
 
