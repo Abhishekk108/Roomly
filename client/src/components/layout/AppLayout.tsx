@@ -1,6 +1,16 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+
+import { useAuth } from '../../context/AuthContext'
 
 export function AppLayout() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="min-h-screen bg-primary text-foreground">
       <header className="border-b border-border-subtle bg-surface">
@@ -30,21 +40,33 @@ export function AppLayout() {
             </NavLink>
             <details className="relative">
               <summary className="cursor-pointer rounded-md px-3 py-2 text-sm font-medium text-secondary hover:text-foreground">
-                Account
+                {user ? user.name : 'Account'}
               </summary>
               <div className="absolute right-0 z-10 mt-2 grid min-w-40 gap-1 rounded-md border border-border-subtle bg-surface p-2 shadow-lg">
-                <Link
-                  to="/login"
-                  className="rounded px-3 py-2 text-sm text-foreground hover:bg-surface-raised"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  to="/register"
-                  className="rounded px-3 py-2 text-sm text-foreground hover:bg-surface-raised"
-                >
-                  Create account
-                </Link>
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="rounded px-3 py-2 text-left text-sm text-foreground hover:bg-surface-raised"
+                  >
+                    Sign out
+                  </button>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      className="rounded px-3 py-2 text-sm text-foreground hover:bg-surface-raised"
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      to="/register"
+                      className="rounded px-3 py-2 text-sm text-foreground hover:bg-surface-raised"
+                    >
+                      Create account
+                    </Link>
+                  </>
+                )}
               </div>
             </details>
           </nav>

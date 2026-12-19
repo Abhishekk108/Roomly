@@ -2,6 +2,9 @@ import type { ReactNode } from 'react'
 import { Link, Route, Routes, useParams } from 'react-router-dom'
 
 import { AppLayout } from './components/layout/AppLayout'
+import { ProtectedRoute } from './components/auth/ProtectedRoute'
+import { PublicOnlyRoute } from './components/auth/PublicOnlyRoute'
+import { LoginPage, RegisterPage } from './pages/AuthPages'
 
 type PlaceholderPageProps = {
   title: string
@@ -75,43 +78,6 @@ function DashboardPage() {
   )
 }
 
-function LoginPage() {
-  return (
-    <PlaceholderPage
-      title="Sign in"
-      description="The sign-in form and session handling are planned for the next step."
-    >
-      <p className="text-sm text-secondary">
-        New to Roomly?{' '}
-        <Link
-          className="font-medium text-accent hover:underline"
-          to="/register"
-        >
-          Create an account
-        </Link>
-        .
-      </p>
-    </PlaceholderPage>
-  )
-}
-
-function RegisterPage() {
-  return (
-    <PlaceholderPage
-      title="Create your account"
-      description="Account registration is planned for the next step."
-    >
-      <p className="text-sm text-secondary">
-        Already have an account?{' '}
-        <Link className="font-medium text-accent hover:underline" to="/login">
-          Sign in
-        </Link>
-        .
-      </p>
-    </PlaceholderPage>
-  )
-}
-
 function RoomPage() {
   const { code } = useParams<{ code: string }>()
 
@@ -159,11 +125,15 @@ export function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
-        <Route path="room/:code" element={<RoomPage />} />
-        <Route path="meetings/:id" element={<MeetingDetailPage />} />
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
+        </Route>
+        <Route element={<ProtectedRoute />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="room/:code" element={<RoomPage />} />
+          <Route path="meetings/:id" element={<MeetingDetailPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
