@@ -64,18 +64,18 @@
 
 **Goal:** Users can sign up, sign in, stay signed in, and sign out.
 
-- [ ] Build an API client in `client/src/services/` (axios or `fetch` wrapper) that:
+- [x] Build an API client in `client/src/services/` (axios or `fetch` wrapper) that:
   - reads the base URL from `VITE_API_URL`
   - attaches `Authorization: Bearer <token>` automatically
   - handles `401` responses by clearing the session and redirecting to `/login`
-- [ ] Build an auth store/context (`useAuth`): `user`, `token`, `login()`, `register()`, `logout()`, `loading`
-- [ ] Persist the token (localStorage is fine for now; note the XSS tradeoff vs. httpOnly cookies)
-- [ ] On app load, call `GET /api/auth/me` to restore the session
-- [ ] Build the **Register** page (name, email, password, confirm password) with validation
-- [ ] Build the **Login** page with inline error messages (invalid credentials, network error)
-- [ ] Build a `ProtectedRoute` wrapper that redirects unauthenticated users to `/login`
-- [ ] Redirect already-logged-in users away from `/login` and `/register`
-- [ ] Add a logout action in the nav
+- [x] Build an auth store/context (`useAuth`): `user`, `token`, `login()`, `register()`, `logout()`, `loading`
+- [x] Persist the token (localStorage is fine for now; note the XSS tradeoff vs. httpOnly cookies)
+- [x] On app load, call `GET /api/auth/me` to restore the session
+- [x] Build the **Register** page (name, email, password, confirm password) with validation
+- [x] Build the **Login** page with inline error messages (invalid credentials, network error)
+- [x] Build a `ProtectedRoute` wrapper that redirects unauthenticated users to `/login`
+- [x] Redirect already-logged-in users away from `/login` and `/register`
+- [x] Add a logout action in the nav
 
 **Done when:** register → login → refresh the page → still logged in → logout works against your local FastAPI server.
 
