@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -14,30 +12,13 @@ import {
   clearAuthSession,
   getAuthToken,
 } from '../services/api'
-
-export type AuthUser = {
-  id: string
-  name: string
-  email: string
-  avatar_url: string | null
-}
+import { AuthContext, type AuthUser } from './auth-context'
 
 type AuthTokenResponse = {
   access_token: string
   token_type: string
   user: AuthUser
 }
-
-type AuthContextValue = {
-  user: AuthUser | null
-  token: string | null
-  loading: boolean
-  login: (email: string, password: string) => Promise<AuthUser>
-  register: (name: string, email: string, password: string) => Promise<AuthUser>
-  logout: () => void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 function saveToken(token: string): void {
   localStorage.setItem(AUTH_TOKEN_KEY, token)
@@ -138,10 +119,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext)
-  if (!context) throw new Error('useAuth must be used within AuthProvider')
-  return context
 }
