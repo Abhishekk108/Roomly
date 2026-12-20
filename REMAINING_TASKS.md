@@ -104,18 +104,18 @@
 
 **Goal:** Wire the existing `MeetingRoom.tsx` into the app and close the loop after a meeting ends.
 
-- [ ] Render `features/webrtc/MeetingRoom.tsx` at `/room/:code`, passing the room code and authenticated user
-- [ ] Ensure the WebSocket URL is built from env (`VITE_WS_URL`) and includes `?token=...`
-- [ ] Add a pre-join screen: camera/mic preview, device selection, "Join now" button
-- [ ] Implement **Leave** (navigate to dashboard) and **End meeting** (host only → `meeting-ended` broadcast → redirect everyone)
-- [ ] Handle `meeting-ended` events on non-host clients
-- [ ] Build the **Meeting Detail** page (`/meetings/:id`) with tabs:
-  - Transcript (`GET /api/meetings/{id}/transcript`)
-  - Summary, action items, decisions (`GET /api/meetings/{id}/summary`)
-  - Chat history (`GET /api/meetings/{id}/chat`)
-  - Ask AI scoped to this meeting
-- [ ] Add a global **Ask AI** entry point on the dashboard for cross-meeting questions (`POST /api/ai/ask` without a `meetingId` filter)
-- [ ] Make sure media tracks and the socket are fully cleaned up on unmount (no lingering camera light)
+- [x] Render `features/webrtc/MeetingRoom.tsx` at `/room/:code`, passing the room code and authenticated user
+- [x] Ensure the WebSocket URL is built from env (`VITE_WS_URL`) and includes `?token=...`
+- [x] Add a pre-join screen: camera/mic preview, device selection, "Join now" button
+- [x] Implement **Leave** (navigate to dashboard) and **End meeting** (host only → `meeting-ended` broadcast → redirect everyone)
+- [x] Handle `meeting-ended` events on non-host clients
+- [x] Build the **Meeting Detail** page (`/meetings/:id`) with tabs:
+  - [x] Transcript (`GET /api/meetings/{id}/transcript`)
+  - [x] Summary, action items, decisions (`GET /api/meetings/{id}/summary`)
+  - [x] Chat history (`GET /api/meetings/{id}/chat`)
+  - [x] Ask AI scoped to this meeting
+- [x] Add a global **Ask AI** entry point on the dashboard for cross-meeting questions (`POST /api/ai/ask` without a `meetingId` filter)
+- [x] Make sure media tracks and the socket are fully cleaned up on unmount (no lingering camera light)
 
 **Done when:** create → join → talk → end → land on a meeting detail page showing transcript/summary.
 

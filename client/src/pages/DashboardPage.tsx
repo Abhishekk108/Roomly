@@ -239,6 +239,36 @@ export function DashboardPage() {
         </form>
       </div>
 
+      <form
+        onSubmit={handleAsk}
+        className="rounded-lg border border-border-subtle bg-surface p-5"
+      >
+        <h2 className="text-lg font-semibold">Ask AI across meetings</h2>
+        <p className="mt-1 text-sm text-secondary">
+          Search your meeting history for decisions, answers, and action items.
+        </p>
+        <div className="mt-3 flex gap-2">
+          <input
+            value={askQuestion}
+            onChange={(event) => setAskQuestion(event.target.value)}
+            placeholder="What did we decide?"
+            className="min-w-0 flex-1 rounded-md border border-border-subtle bg-primary px-3 py-2 text-sm text-foreground outline-none focus:border-accent"
+          />
+          <button
+            type="submit"
+            disabled={!askQuestion.trim() || asking}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+          >
+            {asking ? 'Asking...' : 'Ask'}
+          </button>
+        </div>
+        {askAnswer && (
+          <p className="mt-4 rounded-md border border-border-subtle bg-primary p-3 text-sm leading-6">
+            {askAnswer}
+          </p>
+        )}
+      </form>
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Past meetings</h2>
         {loadingMeetings ? (
