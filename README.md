@@ -1,4 +1,4 @@
-\<div align="center"\>
+<div align="center"\>
 
 # Roomly
 
@@ -9,7 +9,7 @@
 [![FastAPI](https://img.shields.io/badge/backend-FastAPI-22C55E)](#tech-stack)
 [![LangGraph](https://img.shields.io/badge/AI-LangGraph%20%2B%20RAG-818CF8)](#ai-workflow)
 
-\</div\>
+</div\>
 
 ---
 
