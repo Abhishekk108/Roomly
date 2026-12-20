@@ -6,6 +6,9 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { PublicOnlyRoute } from './components/auth/PublicOnlyRoute'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { DashboardPage } from './pages/DashboardPage'
+import { MeetingDetailPage } from './pages/MeetingDetailPage'
+import { MeetingRoom } from './features/webrtc/MeetingRoom'
+import { useAuth } from './context/useAuth'
 
 type PlaceholderPageProps = {
   title: string
@@ -40,31 +43,11 @@ function PlaceholderPage({
 
 function RoomPage() {
   const { code } = useParams<{ code: string }>()
+  const { token, user } = useAuth()
 
+  if (!code || !token || !user) return null
   return (
-    <PlaceholderPage
-      title="Meeting room"
-      description="The meeting room will be connected to the existing WebRTC experience in a later step."
-    >
-      <p className="text-sm text-secondary">
-        Room code: <span className="font-mono text-foreground">{code}</span>
-      </p>
-    </PlaceholderPage>
-  )
-}
-
-function MeetingDetailPage() {
-  const { id } = useParams<{ id: string }>()
-
-  return (
-    <PlaceholderPage
-      title="Meeting details"
-      description="Transcript, summary, action items, chat history, and meeting-scoped Ask AI will be added in a later step."
-    >
-      <p className="text-sm text-secondary">
-        Meeting ID: <span className="font-mono text-foreground">{id}</span>
-      </p>
-    </PlaceholderPage>
+    <MeetingRoom roomCode={code} token={token} currentUserId={user.id} />
   )
 }
 
