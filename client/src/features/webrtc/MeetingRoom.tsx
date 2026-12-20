@@ -498,6 +498,8 @@ export function MeetingRoom({
 
   const {
     connectionState,
+    mediaPermissionError,
+    screenShareError,
     meetingId,
     roomHostId,
     localStream,
@@ -530,6 +532,26 @@ export function MeetingRoom({
 
   const localDisplayStream = isScreenSharing ? screenStream : localStream
   const isHost = roomHostId === currentUserId
+
+  useEffect(() => {
+    if (!joined) return
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === 'm' && !event.ctrlKey && !event.metaKey) {
+        toggleAudio()
+      } else if (
+        event.key.toLowerCase() === 'v' &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
+        toggleVideo()
+      } else if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'l') {
+        event.preventDefault()
+        navigate('/')
+      }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [joined, navigate, toggleAudio, toggleVideo])
 
   useEffect(() => {
     if (joined) return
@@ -598,6 +620,10 @@ export function MeetingRoom({
                   role="alert"
                 >
                   {previewError}
+                  <p className="mt-1 text-xs text-red-100">
+                    Allow camera and microphone access in your browser&apos;s site
+                    settings, then refresh this page.
+                  </p>
                 </div>
               )}
               <div className="space-y-2">
@@ -689,9 +715,32 @@ export function MeetingRoom({
         </div>
       </header>
 
+      {(connectionState !== 'connected' || mediaPermissionError || screenShareError) && (
+        <div className="space-y-2 border-b border-border-subtle px-4 py-2" role="status">
+          {connectionState !== 'connected' && (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+              {connectionState === 'reconnecting'
+                ? 'Connection lost. Reconnecting to the meeting…'
+                : 'Connecting to the meeting…'}
+            </p>
+          )}
+          {mediaPermissionError && (
+            <p className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+              {mediaPermissionError} Re-enable camera or microphone permission in
+              the browser&apos;s address-bar site settings.
+            </p>
+          )}
+          {screenShareError && (
+            <p className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+              {screenShareError}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-1 overflow-hidden">
         <section className="flex-1 p-4">
-          <div className="grid h-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid h-full auto-rows-min grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {localDisplayStream && (
               <VideoTile
                 stream={localDisplayStream}
@@ -711,7 +760,7 @@ export function MeetingRoom({
         </section>
 
         {panelOpen && (
-          <aside className="flex w-[360px] flex-col border-l border-border-subtle bg-surface">
+          <aside className="absolute inset-x-0 bottom-[72px] top-[64px] z-10 flex flex-col border-l border-border-subtle bg-surface md:relative md:inset-auto md:bottom-auto md:top-auto md:w-[360px]">
             <div className="flex border-b border-border-subtle">
               <button
                 type="button"
@@ -806,7 +855,7 @@ export function MeetingRoom({
 
       <nav
         aria-label="Meeting controls"
-        className="flex items-center justify-center gap-3 border-t border-border-subtle bg-surface px-6 py-4"
+        className="flex flex-wrap items-center justify-center gap-2 border-t border-border-subtle bg-surface px-3 py-3 sm:px-6"
       >
         <button
           type="button"

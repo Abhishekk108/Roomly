@@ -309,12 +309,21 @@ export function useWebRTC(
       .getUserMedia({ audio: true, video: true })
       .then((stream) => {
         if (active) {
+          setMediaPermissionError('')
           localStreamRef.current = stream
           setLocalStream(stream)
           peersRef.current.forEach((peer) => {
             stream.getTracks().forEach((track) => peer.addTrack(track, stream))
           })
         } else stream.getTracks().forEach((track) => track.stop())
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        setMediaPermissionError(
+          error instanceof Error
+            ? `Camera or microphone access was denied: ${error.message}`
+            : 'Camera or microphone access was denied.',
+        )
       })
     return () => {
       active = false
@@ -407,7 +416,12 @@ export function useWebRTC(
   }, [isMuted, isScreenSharing, isVideoOff, localStream, sendStatus])
 
   const toggleScreenShare = useCallback(async () => {
-    if (!navigator.mediaDevices?.getDisplayMedia) return
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setScreenShareError(
+        'Screen sharing is not supported by this browser. Try a current Chrome, Edge, or Firefox version.',
+      )
+      return
+    }
 
     const replaceVideoTrackOnPeers = (newTrack: MediaStreamTrack) => {
       peersRef.current.forEach((peer) => {
@@ -436,6 +450,7 @@ export function useWebRTC(
         video: true,
         audio: false,
       })
+      setScreenShareError('')
       screenStreamRef.current = displayStream
       setScreenStream(displayStream)
       setIsScreenSharing(true)
@@ -463,9 +478,9 @@ export function useWebRTC(
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Permission denied'
-      if (typeof console !== 'undefined') {
-        console.warn('Screen sharing unavailable:', message)
-      }
+      setScreenShareError(
+        `Screen sharing was unavailable: ${message}. Re-enable sharing permission in the browser address bar.`,
+      )
     }
   }, [isMuted, isScreenSharing, isVideoOff, sendStatus])
 
@@ -566,6 +581,8 @@ export function useWebRTC(
 
   return {
     connectionState,
+    mediaPermissionError,
+    screenShareError,
     meetingId,
     roomHostId,
     localStream,
