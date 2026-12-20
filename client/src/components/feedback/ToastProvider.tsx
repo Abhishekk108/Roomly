@@ -1,35 +1,26 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
 
+import {
+  ToastContext,
+  type ToastTone,
+} from './toast-context'
+
 type Toast = {
   id: number
   message: string
-  tone: 'success' | 'error' | 'info'
-}
-
-type ToastContextValue = {
-  notify: (message: string, tone?: Toast['tone']) => void
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null)
-
-export function useToast() {
-  const context = useContext(ToastContext)
-  if (!context) throw new Error('useToast must be used inside ToastProvider')
-  return context
+  tone: ToastTone
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
 
   const notify = useCallback(
-    (message: string, tone: Toast['tone'] = 'info') => {
+    (message: string, tone: ToastTone = 'info') => {
       const id = Date.now() + Math.random()
       setToasts((current) => [...current, { id, message, tone }])
       window.setTimeout(() => {

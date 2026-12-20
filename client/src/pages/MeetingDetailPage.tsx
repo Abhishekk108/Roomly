@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 
 import { apiRequest, ApiError } from '../services/api'
 import { DetailSkeleton } from '../components/feedback/LoadingSkeleton'
-import { useToast } from '../components/feedback/ToastProvider'
+import { useToast } from '../components/feedback/toast-context'
 
 type TranscriptSegment = {
   id: string

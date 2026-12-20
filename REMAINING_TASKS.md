@@ -125,15 +125,15 @@
 
 **Goal:** The app handles every non-happy-path gracefully.
 
-- [ ] Loading skeletons for dashboard, meeting list, meeting detail
-- [ ] Empty states (no meetings, no transcript yet, no action items, no chat)
-- [ ] React **error boundary** at the app and meeting-room level
-- [ ] Toast/notification system for API errors and success messages
-- [ ] Permission-denied UI for camera, microphone, and screen-share requests (with instructions on how to re-enable)
-- [ ] Connection state banner inside the room (connecting / reconnecting / disconnected)
-- [ ] Responsive layout check (desktop, tablet, mobile widths) — especially the video grid and side panels
-- [ ] Accessibility pass: color contrast (WCAG AA), keyboard navigation, focus rings, `aria-label` on icon-only buttons (mute, camera, share, leave)
-- [ ] Audit all pages against `UI_GUIDELINES.md`
+- [x] Loading skeletons for dashboard, meeting list, meeting detail
+- [x] Empty states (no meetings, no transcript yet, no action items, no chat)
+- [x] React **error boundary** at the app and meeting-room level
+- [x] Toast/notification system for API errors and success messages
+- [x] Permission-denied UI for camera, microphone, and screen-share requests (with instructions on how to re-enable)
+- [x] Connection state banner inside the room (connecting / reconnecting / disconnected)
+- [x] Responsive layout check (desktop, tablet, mobile widths) — especially the video grid and side panels
+- [x] Accessibility pass: color contrast (WCAG AA), keyboard navigation, focus rings, `aria-label` on icon-only buttons (mute, camera, share, leave)
+- [x] Audit all pages against `UI_GUIDELINES.md`
 
 **Done when:** you can deliberately break things (deny permissions, kill the server, enter a bad code) and every case shows a clear, friendly message.
 

@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { ApiError, apiRequest } from '../services/api'
-import { useToast } from '../components/feedback/ToastProvider'
+import { useToast } from '../components/feedback/toast-context'
 
 type MeetingStatus = 'scheduled' | 'active' | 'ended'
 
