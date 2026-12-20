@@ -542,6 +542,7 @@ export function useWebRTC(
       }
     }
     send({ type: 'meeting-ended', meeting_id: finalizedId })
+    if (finalizedId) onMeetingEndedRef.current?.(finalizedId)
     return finalizedId
   }, [finalizeMeeting, roomCode, send, stopTranscription, token])
 

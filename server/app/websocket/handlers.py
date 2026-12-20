@@ -257,7 +257,7 @@ async def relay_signaling_message(
         await manager.broadcast(
             room_code,
             {"type": "meeting-ended", "meeting_id": str(meeting.id)},
-            exclude=None,
+            exclude=sender,
         )
         return
 
