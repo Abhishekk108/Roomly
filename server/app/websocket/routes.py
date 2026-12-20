@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from app.core.config import get_settings
@@ -6,8 +8,6 @@ from app.db.models.meeting import Meeting, MeetingStatus
 from app.db.models.user import User
 from app.websocket.connection_manager import Connection, ConnectionManager
 from app.websocket.handlers import relay_signaling_message
-
-from datetime import datetime, timezone
 
 router = APIRouter()
 manager = ConnectionManager()

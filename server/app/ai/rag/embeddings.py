@@ -12,8 +12,8 @@ Both the indexing pipeline (embedding chunks) and the query pipeline
 import asyncio
 import logging
 
-from app.core.config import get_settings
 from app.ai.rag.state import RagIndexState
+from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 

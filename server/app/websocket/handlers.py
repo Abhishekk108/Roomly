@@ -214,7 +214,9 @@ async def relay_signaling_message(
 
         chat_message = ChatMessage(
             meeting_id=str(meeting.id),
-            sender_id=str(message.get("sender_id") or message.get("user_id") or "unknown"),
+            sender_id=str(
+                message.get("sender_id") or message.get("user_id") or "unknown"
+            ),
             message=text.strip(),
         )
         await chat_message.insert()
