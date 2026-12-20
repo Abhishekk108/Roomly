@@ -4,7 +4,7 @@ AI-powered meeting platform that turns real-time conversations into searchable k
 
 Roomly combines peer-to-peer video meetings (WebRTC) with live transcription, AI summaries, action-item extraction, and Retrieval-Augmented Generation (RAG), so you can ask questions about any meeting after it ends and get answers grounded in the transcript with timestamps.
 
-**Status:** under active development. The backend (auth, rooms, WebSocket signaling, transcription, summaries, RAG) is implemented and covered by automated tests with a mocked database. The client app shell and meeting-room integration are in progress. Live-service integration, cross-network WebRTC verification, and deployment are not yet complete. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [ROADMAP.md](./ROADMAP.md).
+**Status:** under active development. The backend (auth, rooms, WebSocket signaling, transcription, summaries, RAG) is implemented and covered by automated tests with a mocked database. The client app shell and meeting-room integration are in progress. Live-service integration, cross-network WebRTC verification, and deployment are not yet complete.
 
 ## Features
 
