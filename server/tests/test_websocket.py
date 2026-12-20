@@ -67,6 +67,11 @@ async def test_signaling_relays_messages_and_disconnects(client) -> None:
             assert offer["type"] == "offer"
             assert offer["sender_id"] == host.json()["user"]["id"]
 
+            host_socket.send_json({"type": "meeting-ended"})
+            ended = guest_socket.receive_json()
+            assert ended["type"] == "meeting-ended"
+            assert ended["meeting_id"] == room.json()["id"]
+
         left = host_socket.receive_json()
         assert left == {
             "type": "user-left",

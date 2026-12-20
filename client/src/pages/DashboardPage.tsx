@@ -142,30 +142,30 @@ export function DashboardPage() {
     } catch {
       setJoinError('Unable to copy the room link.')
     }
+  }
 
-    async function handleAsk(event: FormEvent<HTMLFormElement>) {
-      event.preventDefault()
-      if (!askQuestion.trim()) return
-      setAsking(true)
-      setAskAnswer('')
-      try {
-        const result = await apiRequest<{ answer: string }>(
-          '/api/ai/ask',
-          {
-            method: 'POST',
-            body: { query: askQuestion.trim(), meeting_id: null },
-          },
-        )
-        setAskAnswer(result.answer)
-      } catch (caughtError) {
-        setAskAnswer(
-          caughtError instanceof Error
-            ? caughtError.message
-            : 'Unable to ask AI.',
-        )
-      } finally {
-        setAsking(false)
-      }
+  async function handleAsk(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!askQuestion.trim()) return
+    setAsking(true)
+    setAskAnswer('')
+    try {
+      const result = await apiRequest<{ answer: string }>(
+        '/api/ai/ask',
+        {
+          method: 'POST',
+          body: { query: askQuestion.trim(), meeting_id: null },
+        },
+      )
+      setAskAnswer(result.answer)
+    } catch (caughtError) {
+      setAskAnswer(
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Unable to ask AI.',
+      )
+    } finally {
+      setAsking(false)
     }
   }
 

@@ -249,6 +249,11 @@ async def relay_signaling_message(
         if meeting is None:
             await sender.send_json({"type": "error", "message": "Meeting not found"})
             return
+        if meeting.host_id != str(message.get("sender_id")):
+            await sender.send_json(
+                {"type": "error", "message": "Only the host can end this meeting"}
+            )
+            return
         await manager.broadcast(
             room_code,
             {"type": "meeting-ended", "meeting_id": str(meeting.id)},

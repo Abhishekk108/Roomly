@@ -276,7 +276,7 @@ function SummaryPanel({
   isHost,
 }: {
   summary: MeetingSummary
-  onFinalize: () => Promise<void>
+  onFinalize: () => Promise<unknown>
   isHost: boolean
 }) {
   return (
