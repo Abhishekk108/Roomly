@@ -1,4 +1,4 @@
-<div align="center">
+\<div align="center"\>
 
 # Roomly
 
@@ -9,7 +9,7 @@
 [![FastAPI](https://img.shields.io/badge/backend-FastAPI-22C55E)](#tech-stack)
 [![LangGraph](https://img.shields.io/badge/AI-LangGraph%20%2B%20RAG-818CF8)](#ai-workflow)
 
-</div>
+\</div\>
 
 ---
 
@@ -23,18 +23,20 @@ Roomly doesn't just host your meeting — it transcribes it live, summarizes it,
 
 ## Features
 
-- 🔒 Secure, shareable meeting rooms
-- 🎥 One-to-one and group video calls via WebRTC
-- 🖥️ Screen sharing and real-time in-call chat
-- 📝 Live speech-to-text transcription with speaker attribution
-- 🧠 AI-generated live and final meeting summaries
-- ✅ Automatic action item and decision extraction
-- 🔍 Semantic search across a single meeting or your entire meeting history
-- 💬 Conversational "Ask AI" interface grounded in your real meeting data
+- Secure, shareable meeting rooms
+- One-to-one and group video calls via WebRTC
+- Screen sharing and real-time in-call chat
+- Live speech-to-text transcription with speaker attribution
+- AI-generated live and final meeting summaries
+- Automatic action item and decision extraction
+- Semantic search across a single meeting or your entire meeting history
+- Conversational "Ask AI" interface grounded in your real meeting data
 
 ## Architecture Overview
 
-Roomly's server is a single **FastAPI** application (served by Uvicorn) that handles authentication, room management, and WebRTC signaling over a native WebSocket endpoint, while media flows peer-to-peer between clients. Meeting audio is processed through a LangGraph pipeline — Whisper for transcription, chunking and embedding via `all-MiniLM-L6-v2`, storage in Qdrant, and grounded answer generation via Groq's Llama 3.3. Because LangGraph, Whisper, and the Qdrant client are all Python-native, the entire AI pipeline runs in-process with the rest of the backend.
+Roomly's server is a single **FastAPI** application (served by Uvicorn) that handles authentication, room management, and WebRTC signaling over a native WebSocket endpoint, while media flows peer-to-peer between clients.
+
+Meeting audio is processed through a LangGraph pipeline — Whisper for transcription, chunking and embedding via `all-MiniLM-L6-v2`, storage in Qdrant, and grounded answer generation via Groq's Llama 3.3. Because LangGraph, Whisper, and the Qdrant client are all Python-native, the entire AI pipeline runs in-process with the rest of the backend.
 
 ```mermaid
 flowchart LR
@@ -46,8 +48,6 @@ flowchart LR
     AI --> Qdrant[(Qdrant Vector DB)]
     AI --> Groq[Groq Llama 3.3]
 ```
-
-Full system design, database schemas, and API/WebSocket references live in [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ## Tech Stack
 
@@ -67,7 +67,7 @@ Full system design, database schemas, and API/WebSocket references live in [`ARC
 
 ## Folder Structure
 
-```
+```text
 /client
   /src
     /components
@@ -93,8 +93,6 @@ Full system design, database schemas, and API/WebSocket references live in [`ARC
   requirements.txt
 ```
 
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the full annotated folder structure.
-
 ## Installation
 
 ```bash
@@ -112,7 +110,6 @@ pip install -r requirements.txt
 cd ../client
 npm install
 ```
-
 
 ## Environment Variables
 
