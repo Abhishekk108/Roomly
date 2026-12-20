@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     whisper_model: str = "whisper-1"
     audio_chunk_interval_seconds: int = 5
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-20b"
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
     embedding_model: str = "all-MiniLM-L6-v2"
