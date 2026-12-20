@@ -101,3 +101,42 @@ async def test_duplicate_registration_and_bad_login_are_rejected(
         json={"email": payload["email"], "password": "wrong-password"},
     )
     assert bad_login.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_meeting_list_and_joining_ended_room(client: AsyncClient) -> None:
+    registration = await client.post(
+        "/api/auth/register",
+        json={
+            "name": "Meeting User",
+            "email": "meeting@example.com",
+            "password": "password123",
+        },
+    )
+    headers = {
+        "Authorization": f"Bearer {registration.json()['access_token']}"
+    }
+
+    created = await client.post(
+        "/api/rooms",
+        json={"title": "Roadmap Review"},
+        headers=headers,
+    )
+    room = created.json()
+
+    meetings = await client.get("/api/meetings", headers=headers)
+    assert meetings.status_code == 200
+    assert meetings.json()[0]["room_code"] == room["room_code"]
+
+    ended = await client.post(
+        f"/api/rooms/{room['room_code']}/end",
+        headers=headers,
+    )
+    assert ended.status_code == 200
+
+    joined = await client.post(
+        f"/api/rooms/{room['room_code']}/join",
+        headers=headers,
+    )
+    assert joined.status_code == 409
+    assert joined.json()["detail"] == "This meeting has already ended"

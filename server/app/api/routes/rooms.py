@@ -77,6 +77,11 @@ async def join_room(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Room not found",
         )
+    if room.status == MeetingStatus.ended:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This meeting has already ended",
+        )
 
     user_id = str(current_user.id)
     if user_id not in room.participant_ids:

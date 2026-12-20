@@ -85,16 +85,16 @@
 
 **Goal:** A logged-in user can start or join a meeting and see past meetings.
 
-- [ ] Build the **Dashboard** page with:
-  - "New meeting" card/button
-  - "Join with code" input
-  - Past meetings list (from `GET /api/meetings`)
-- [ ] Build the **Create Room** form/modal (meeting title) → `POST /api/rooms` → navigate to `/room/{code}`
-- [ ] Build the **Join Room** form: normalize the code (trim, uppercase), call `GET /api/rooms/{code}` to validate, then `POST /api/rooms/{code}/join`
-- [ ] Handle errors: invalid code, meeting already ended, network failure
-- [ ] Show copy-to-clipboard for the room code / shareable link
-- [ ] Support deep links: visiting `/room/ABC123` while logged out → login → return to the room (preserve the redirect target)
-- [ ] Add empty state for "no past meetings yet"
+- [x] Build the **Dashboard** page with:
+  - [x] "New meeting" card/button
+  - [x] "Join with code" input
+  - [x] Past meetings list (from `GET /api/meetings`)
+- [x] Build the **Create Room** form/modal (meeting title) → `POST /api/rooms` → navigate to `/room/{code}`
+- [x] Build the **Join Room** form: normalize the code (trim, uppercase), call `GET /api/rooms/{code}` to validate, then `POST /api/rooms/{code}/join`
+- [x] Handle errors: invalid code, meeting already ended, network failure
+- [x] Show copy-to-clipboard for the room code / shareable link
+- [x] Support deep links: visiting `/room/ABC123` while logged out → login → return to the room (preserve the redirect target)
+- [x] Add empty state for "no past meetings yet"
 
 **Done when:** one user can create a room from the dashboard and a second user (in another browser profile) can join by code.
 

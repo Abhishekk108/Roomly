@@ -12,10 +12,32 @@ from app.db.models.summary import ActionItem, Summary
 from app.db.models.transcript import Transcript
 from app.db.models.user import User
 from app.schemas.chat import ChatMessageResponse
+from app.schemas.rooms import RoomResponse
 from app.schemas.summary import SummaryResponse
 from app.schemas.transcript import TranscriptSegmentResponse
 
 router = APIRouter(prefix="/api/meetings", tags=["meetings"])
+
+
+@router.get("", response_model=list[RoomResponse])
+async def get_my_meetings(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> list[RoomResponse]:
+    user_id = str(current_user.id)
+    meetings = await Meeting.find_all().sort(-Meeting.created_at).to_list()
+    return [
+        RoomResponse(
+            id=str(meeting.id),
+            room_code=meeting.room_code,
+            title=meeting.title,
+            host_id=meeting.host_id,
+            participant_ids=meeting.participant_ids,
+            status=meeting.status,
+            created_at=meeting.created_at,
+        )
+        for meeting in meetings
+        if user_id in meeting.participant_ids
+    ]
 
 
 @router.get("/{meeting_id}/chat", response_model=list[ChatMessageResponse])

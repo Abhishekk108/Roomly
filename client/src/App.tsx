@@ -5,6 +5,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { PublicOnlyRoute } from './components/auth/PublicOnlyRoute'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
+import { DashboardPage } from './pages/DashboardPage'
 
 type PlaceholderPageProps = {
   title: string
@@ -34,47 +35,6 @@ function PlaceholderPage({
         </div>
       )}
     </section>
-  )
-}
-
-function DashboardPage() {
-  return (
-    <PlaceholderPage
-      title="Your meetings"
-      description="Your Roomly workspace is ready. Sign in, create or join a meeting, and review past conversations as those features are added."
-    >
-      <div className="flex flex-wrap gap-3">
-        <Link
-          to="/login"
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90"
-        >
-          Sign in
-        </Link>
-        <Link
-          to="/register"
-          className="rounded-md border border-border-subtle px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-raised"
-        >
-          Create account
-        </Link>
-      </div>
-      <nav
-        aria-label="Page previews"
-        className="mt-6 flex flex-wrap gap-4 text-sm"
-      >
-        <Link
-          className="text-secondary underline hover:text-foreground"
-          to="/room/demo"
-        >
-          Preview a meeting room
-        </Link>
-        <Link
-          className="text-secondary underline hover:text-foreground"
-          to="/meetings/demo"
-        >
-          Preview meeting details
-        </Link>
-      </nav>
-    </PlaceholderPage>
   )
 }
 
