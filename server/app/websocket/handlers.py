@@ -17,7 +17,9 @@ from app.websocket.connection_manager import ConnectionManager
 logger = logging.getLogger(__name__)
 
 SIGNALING_TYPES = frozenset({"offer", "answer", "ice-candidate"})
-ROOM_EVENTS = frozenset({"chat-message", "participant-status", "audio-chunk"})
+ROOM_EVENTS = frozenset(
+    {"chat-message", "participant-status", "audio-chunk", "meeting-ended"}
+)
 SUPPORTED_MESSAGE_TYPES = SIGNALING_TYPES | ROOM_EVENTS
 
 _RECENT_SEGMENT_COUNT = 10
@@ -239,6 +241,18 @@ async def relay_signaling_message(
                 "screen_sharing": message.get("screen_sharing"),
             },
             exclude=sender,
+        )
+        return
+
+    if message_type == "meeting-ended":
+        meeting = await Meeting.find_one(Meeting.room_code == room_code)
+        if meeting is None:
+            await sender.send_json({"type": "error", "message": "Meeting not found"})
+            return
+        await manager.broadcast(
+            room_code,
+            {"type": "meeting-ended", "meeting_id": str(meeting.id)},
+            exclude=None,
         )
         return
 

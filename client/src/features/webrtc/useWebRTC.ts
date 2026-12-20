@@ -80,6 +80,8 @@ export function useWebRTC(
   roomCode: string,
   token: string,
   currentUserId: string,
+  joined = true,
+  onMeetingEnded?: (meetingId: string) => void,
 ) {
   const socketRef = useRef<WebSocket | null>(null)
   const peersRef = useRef(new Map<string, RTCPeerConnection>())
@@ -103,6 +105,9 @@ export function useWebRTC(
     decisions: [],
   })
   const [meetingId, setMeetingId] = useState<string | null>(null)
+  const [roomHostId, setRoomHostId] = useState<string | null>(null)
+  const onMeetingEndedRef = useRef(onMeetingEnded)
+  onMeetingEndedRef.current = onMeetingEnded
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunkIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -179,7 +184,7 @@ export function useWebRTC(
   )
 
   useEffect(() => {
-    if (!roomCode || !token) return
+    if (!roomCode || !token || !joined) return
     let cancelled = false
     const peers = peersRef.current
     const socket = createMeetingSocket(roomCode, token)
@@ -239,6 +244,13 @@ export function useWebRTC(
         }))
         return
       }
+      if (message.type === 'meeting-ended') {
+        if (message.meeting_id) {
+          setMeetingId(message.meeting_id)
+          onMeetingEndedRef.current?.(message.meeting_id)
+        }
+        return
+      }
       if (!userId) return
       if (message.type === 'user-joined') {
         createPeer(userId, currentUserId < userId)
@@ -270,9 +282,10 @@ export function useWebRTC(
       recorderRef.current?.stop()
       recorderRef.current = null
     }
-  }, [closePeer, createPeer, currentUserId, roomCode, send, token])
+  }, [closePeer, createPeer, currentUserId, joined, roomCode, send, token])
 
   useEffect(() => {
+    if (!joined) return
     let active = true
     void navigator.mediaDevices
       .getUserMedia({ audio: true, video: true })
@@ -290,10 +303,10 @@ export function useWebRTC(
       localStreamRef.current?.getTracks().forEach((track) => track.stop())
       screenStreamRef.current?.getTracks().forEach((track) => track.stop())
     }
-  }, [])
+  }, [joined])
 
   useEffect(() => {
-    if (!roomCode || !token) return
+    if (!roomCode || !token || !joined) return
     const baseUrl =
       import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
     let active = true
@@ -306,8 +319,14 @@ export function useWebRTC(
           { headers },
         )
         if (!roomResponse.ok) return
-        const room = (await roomResponse.json()) as { id: string }
-        if (active) setMeetingId(room.id)
+        const room = (await roomResponse.json()) as {
+          id: string
+          host_id: string
+        }
+        if (active) {
+          setMeetingId(room.id)
+          setRoomHostId(room.host_id)
+        }
 
         const [chatResponse, transcriptResponse, summaryResponse] = await Promise.all([
           fetch(`${baseUrl}/api/meetings/${room.id}/chat`, { headers }),
@@ -349,7 +368,7 @@ export function useWebRTC(
     return () => {
       active = false
     }
-  }, [roomCode, token])
+  }, [joined, roomCode, token])
 
   const toggleAudio = useCallback(() => {
     const nextMuted = !isMuted
@@ -480,7 +499,7 @@ export function useWebRTC(
 
   const finalizeMeeting = useCallback(async () => {
     stopTranscription()
-    if (!meetingId) return
+    if (!meetingId) return null
     const baseUrl =
       import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
     try {
@@ -491,10 +510,25 @@ export function useWebRTC(
           headers: { Authorization: `Bearer ${token}` },
         },
       )
-      if (!response.ok) return
-      const finalized = (await response.json()) as MeetingSummary
-      setSummary(finalized)
+      if (response.ok) {
+        const finalized = (await response.json()) as MeetingSummary
+        setSummary(finalized)
+      }
+      return meetingId
+    } catch (error) {
+      if (typeof console !== 'undefined') {
+        console.warn('Could not finalize meeting summary:', error)
+      }
+      return meetingId
+    }
+  }, [meetingId, stopTranscription, token])
 
+  const endMeeting = useCallback(async () => {
+    stopTranscription()
+    const finalizedId = await finalizeMeeting()
+    const baseUrl =
+      import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+    try {
       await fetch(
         `${baseUrl}/api/rooms/${encodeURIComponent(roomCode)}/end`,
         {
@@ -504,14 +538,17 @@ export function useWebRTC(
       )
     } catch (error) {
       if (typeof console !== 'undefined') {
-        console.warn('Could not finalize meeting summary:', error)
+        console.warn('Could not end meeting:', error)
       }
     }
-  }, [meetingId, roomCode, stopTranscription, token])
+    send({ type: 'meeting-ended', meeting_id: finalizedId })
+    return finalizedId
+  }, [finalizeMeeting, roomCode, send, stopTranscription, token])
 
   return {
     connectionState,
     meetingId,
+    roomHostId,
     localStream,
     screenStream,
     remotePeers,
@@ -529,6 +566,7 @@ export function useWebRTC(
     startTranscription,
     stopTranscription,
     finalizeMeeting,
+    endMeeting,
     sendChatMessage: (message: string) => {
       if (!message.trim()) return
       send({ type: 'chat-message', message: message.trim() })

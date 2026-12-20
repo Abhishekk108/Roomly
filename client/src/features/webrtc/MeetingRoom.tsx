@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import {
   useWebRTC,
@@ -272,21 +273,25 @@ function TranscriptPanel({
 function SummaryPanel({
   summary,
   onFinalize,
+  isHost,
 }: {
   summary: MeetingSummary
   onFinalize: () => Promise<void>
+  isHost: boolean
 }) {
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <div className="flex items-center justify-between border-b border-border-subtle p-3">
         <span className="text-sm font-medium text-foreground">Meeting notes</span>
-        <button
-          type="button"
-          onClick={() => void onFinalize()}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
-        >
-          Finalize
-        </button>
+        {isHost && (
+          <button
+            type="button"
+            onClick={() => void onFinalize()}
+            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+          >
+            Finalize
+          </button>
+        )}
       </div>
       <div className="space-y-5 p-4">
         <section>
@@ -482,9 +487,19 @@ export function MeetingRoom({
   token,
   currentUserId,
 }: MeetingRoomProps) {
+  const navigate = useNavigate()
+  const [joined, setJoined] = useState(false)
+  const [previewStream, setPreviewStream] = useState<MediaStream | null>(null)
+  const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([])
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([])
+  const [audioDeviceId, setAudioDeviceId] = useState('')
+  const [videoDeviceId, setVideoDeviceId] = useState('')
+  const [previewError, setPreviewError] = useState('')
+
   const {
     connectionState,
     meetingId,
+    roomHostId,
     localStream,
     screenStream,
     remotePeers,
@@ -502,8 +517,11 @@ export function MeetingRoom({
     startTranscription,
     stopTranscription,
     finalizeMeeting,
+    endMeeting,
     sendChatMessage,
-  } = useWebRTC(roomCode, token, currentUserId)
+  } = useWebRTC(roomCode, token, currentUserId, joined, (endedMeetingId) => {
+    navigate(`/meetings/${endedMeetingId}`, { replace: true })
+  })
 
   const [panelOpen, setPanelOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<
@@ -511,6 +529,133 @@ export function MeetingRoom({
   >('chat')
 
   const localDisplayStream = isScreenSharing ? screenStream : localStream
+  const isHost = roomHostId === currentUserId
+
+  useEffect(() => {
+    if (joined) return
+    let active = true
+    let stream: MediaStream | null = null
+
+    void navigator.mediaDevices
+      .getUserMedia({
+        audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : true,
+        video: videoDeviceId ? { deviceId: { exact: videoDeviceId } } : true,
+      })
+      .then(async (mediaStream) => {
+        if (!active) {
+          mediaStream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        stream = mediaStream
+        setPreviewStream(mediaStream)
+        setPreviewError('')
+        const devices = await navigator.mediaDevices.enumerateDevices()
+        if (!active) return
+        setAudioDevices(devices.filter((device) => device.kind === 'audioinput'))
+        setVideoDevices(devices.filter((device) => device.kind === 'videoinput'))
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        setPreviewStream(null)
+        setPreviewError(
+          error instanceof Error
+            ? `Camera or microphone unavailable: ${error.message}`
+            : 'Camera or microphone unavailable.',
+        )
+      })
+
+    return () => {
+      active = false
+      stream?.getTracks().forEach((track) => track.stop())
+      setPreviewStream(null)
+    }
+  }, [audioDeviceId, joined, videoDeviceId])
+
+  if (!joined) {
+    return (
+      <main className="flex min-h-[calc(100vh-120px)] items-center justify-center p-4">
+        <section className="w-full max-w-3xl rounded-lg border border-border-subtle bg-surface p-6">
+          <header className="mb-5">
+            <p className="text-sm uppercase tracking-wide text-accent">Pre-join</p>
+            <h1 className="mt-1 text-2xl font-semibold text-foreground">
+              Meeting {roomCode}
+            </h1>
+          </header>
+          <div className="grid gap-6 md:grid-cols-[1fr_240px]">
+            <div className="overflow-hidden rounded-lg border border-border-subtle bg-primary">
+              {previewStream ? (
+                <VideoTile stream={previewStream} muted label="Camera preview" />
+              ) : (
+                <div className="flex aspect-video items-center justify-center text-sm text-secondary">
+                  Camera preview unavailable
+                </div>
+              )}
+            </div>
+            <div className="space-y-4">
+              {previewError && (
+                <div
+                  className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
+                  role="alert"
+                >
+                  {previewError}
+                </div>
+              )}
+              <div className="space-y-2">
+                <label htmlFor="camera-device" className="block text-sm font-medium">
+                  Camera
+                </label>
+                <select
+                  id="camera-device"
+                  value={videoDeviceId}
+                  onChange={(event) => setVideoDeviceId(event.target.value)}
+                  className="w-full rounded-md border border-border-subtle bg-primary px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="">Default camera</option>
+                  {videoDevices.map((device) => (
+                    <option key={device.deviceId} value={device.deviceId}>
+                      {device.label || 'Camera'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="microphone-device" className="block text-sm font-medium">
+                  Microphone
+                </label>
+                <select
+                  id="microphone-device"
+                  value={audioDeviceId}
+                  onChange={(event) => setAudioDeviceId(event.target.value)}
+                  className="w-full rounded-md border border-border-subtle bg-primary px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="">Default microphone</option>
+                  {audioDevices.map((device) => (
+                    <option key={device.deviceId} value={device.deviceId}>
+                      {device.label || 'Microphone'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => setJoined(true)}
+                className="w-full rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+              >
+                Join now
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="w-full rounded-md px-4 py-2 text-sm text-secondary hover:text-foreground"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    )
+  }
 
   return (
     <main className="flex h-screen flex-col bg-primary text-foreground">
@@ -650,6 +795,7 @@ export function MeetingRoom({
               <SummaryPanel
                 summary={summary}
                 onFinalize={finalizeMeeting}
+                isHost={isHost}
               />
             ) : (
               <AskAiPanel token={token} meetingId={meetingId} />
@@ -728,6 +874,24 @@ export function MeetingRoom({
         >
           Transcript
         </button>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          aria-label="Leave meeting"
+          className="rounded-full bg-surface-raised px-4 py-2 text-sm text-foreground hover:bg-border-subtle"
+        >
+          Leave
+        </button>
+        {isHost && (
+          <button
+            type="button"
+            onClick={() => void endMeeting()}
+            aria-label="End meeting"
+            className="rounded-full bg-red-500/20 px-4 py-2 text-sm text-red-400 hover:bg-red-500/30"
+          >
+            End meeting
+          </button>
+        )}
       </nav>
     </main>
   )

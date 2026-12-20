@@ -31,6 +31,9 @@ async def signaling_socket(websocket: WebSocket, room_code: str) -> None:
     if user is None or room is None or user_id not in room.participant_ids:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
+    if room.status == MeetingStatus.ended:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
 
     connection = Connection(user_id=user_id, websocket=websocket)
     existing_user_ids = await manager.connect(room_code.upper(), connection)
