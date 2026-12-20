@@ -21,4 +21,10 @@ client/.vite/
 .vscode/
 .idea/
 .DS_Store
-Thumbs.db
+Thumbs.db1
+
+ARCHITECTURE.md
+CONTEXT.md
+ROADMAP.md
+REMAINING_TASKS.md
+UI_GUIDELINES.md
