@@ -77,11 +77,16 @@ CLIENT_URL=http://localhost:5173
 JWT_SECRET=your_secure_jwt_secret
 ACCESS_TOKEN_EXPIRE_MINUTES=10080
 MONGODB_URI=your_mongodb_connection_string
+MONGODB_DATABASE=roomly
 OPENAI_API_KEY=your_openai_api_key
+WHISPER_MODEL=whisper-1
+AUDIO_CHUNK_INTERVAL_SECONDS=5
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=llama-3.3-70b-versatile
 QDRANT_URL=http://localhost:6333
 QDRANT_API_KEY=
+EMBEDDING_MODEL=all-MiniLM-L6-v2
+PRELOAD_EMBEDDINGS=true
 TURN_URL=
 TURN_USERNAME=
 TURN_CREDENTIAL=
@@ -91,16 +96,17 @@ TURN_CREDENTIAL=
 
 ```env
 VITE_API_URL=http://localhost:8000
+VITE_API_BASE_URL=http://localhost:8000
 VITE_WS_URL=ws://localhost:8000
 ```
 
 **Run**
 
 ```bash
-# Qdrant
-docker run -p 6333:6333 qdrant/qdrant
+# MongoDB and Qdrant
+docker compose up -d
 
-# Initialize the vector collection (run once; re-running recreates it and deletes stored embeddings)
+# Initialize the vector collection (safe to re-run)
 cd server && python -m app.scripts.init_qdrant
 
 # Backend
