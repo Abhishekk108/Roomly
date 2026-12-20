@@ -1,0 +1,21 @@
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - roomly_mongodb:/data/db
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - roomly_qdrant:/qdrant/storage
+
+volumes:
+  roomly_mongodb:
+  roomly_qdrant:

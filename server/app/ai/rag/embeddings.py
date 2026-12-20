@@ -12,6 +12,7 @@ Both the indexing pipeline (embedding chunks) and the query pipeline
 import asyncio
 import logging
 
+from app.core.config import get_settings
 from app.ai.rag.state import RagIndexState
 
 logger = logging.getLogger(__name__)
@@ -23,9 +24,11 @@ _model_name = "all-MiniLM-L6-v2"
 def _get_model():
     """Return a lazily-initialised SentenceTransformer (cached)."""
     global _model
+    global _model_name
     if _model is None:
         from sentence_transformers import SentenceTransformer
 
+        _model_name = get_settings().embedding_model
         _model = SentenceTransformer(_model_name)
     return _model
 
@@ -58,6 +61,17 @@ async def embed_query(query: str) -> list[float]:
     except Exception as exc:  # noqa: BLE001
         logger.warning("Query embedding failed: %s", exc)
         return []
+
+
+async def preload_embedding_model() -> bool:
+    """Load the embedding model once during application startup."""
+    try:
+        await asyncio.to_thread(_get_model)
+        logger.info("Embedding model '%s' loaded", _model_name)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Embedding model preload failed: %s", exc)
+        return False
 
 
 async def generate_embeddings(state: RagIndexState) -> dict:

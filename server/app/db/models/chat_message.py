@@ -3,6 +3,7 @@ from typing import Annotated
 
 from beanie import Document, Indexed
 from pydantic import Field
+from pymongo import ASCENDING, IndexModel
 
 
 class ChatMessage(Document):
@@ -13,3 +14,9 @@ class ChatMessage(Document):
 
     class Settings:
         name = "chatMessages"
+        indexes = [
+            IndexModel(
+                [("meeting_id", ASCENDING), ("created_at", ASCENDING)],
+                name="meeting_id_created_at",
+            )
+        ]
