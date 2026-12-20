@@ -2,6 +2,8 @@ import { FormEvent, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { apiRequest, ApiError } from '../services/api'
+import { DetailSkeleton } from '../components/feedback/LoadingSkeleton'
+import { useToast } from '../components/feedback/ToastProvider'
 
 type TranscriptSegment = {
   id: string
@@ -35,6 +37,7 @@ type Citation = {
 
 export function MeetingDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const { notify } = useToast()
   const [activeTab, setActiveTab] = useState<
     'transcript' | 'summary' | 'chat' | 'ask'
   >('transcript')
@@ -108,7 +111,9 @@ export function MeetingDetailPage() {
       )
       setAnswer(result.answer)
       setCitations(result.citations)
+      notify('Answer generated', 'success')
     } catch (caughtError) {
+      notify('Unable to ask AI', 'error')
       setAnswer(
         caughtError instanceof Error
           ? caughtError.message
@@ -153,9 +158,7 @@ export function MeetingDetailPage() {
       </div>
 
       {loading ? (
-        <div className="rounded-lg border border-border-subtle bg-surface p-6 text-sm text-secondary">
-          Loading meeting details...
-        </div>
+        <DetailSkeleton />
       ) : error ? (
         <div
           className="rounded-lg border border-red-500/40 bg-red-500/10 p-6 text-sm text-red-200"

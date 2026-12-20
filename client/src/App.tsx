@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { MeetingDetailPage } from './pages/MeetingDetailPage'
 import { MeetingRoom } from './features/webrtc/MeetingRoom'
 import { useAuth } from './context/useAuth'
+import { ErrorBoundary } from './components/feedback/ErrorBoundary'
 
 type PlaceholderPageProps = {
   title: string
@@ -47,7 +48,9 @@ function RoomPage() {
 
   if (!code || !token || !user) return null
   return (
-    <MeetingRoom roomCode={code} token={token} currentUserId={user.id} />
+    <ErrorBoundary title="The meeting room stopped unexpectedly">
+      <MeetingRoom roomCode={code} token={token} currentUserId={user.id} />
+    </ErrorBoundary>
   )
 }
 

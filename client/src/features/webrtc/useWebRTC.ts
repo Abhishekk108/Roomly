@@ -92,6 +92,8 @@ export function useWebRTC(
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [participants, setParticipants] = useState<Record<string, ParticipantStatus>>({})
   const [connectionState, setConnectionState] = useState('disconnected')
+  const [mediaPermissionError, setMediaPermissionError] = useState('')
+  const [screenShareError, setScreenShareError] = useState('')
   const [isMuted, setIsMuted] = useState(false)
   const [isVideoOff, setIsVideoOff] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
@@ -187,14 +189,17 @@ export function useWebRTC(
     if (!roomCode || !token || !joined) return
     let cancelled = false
     const peers = peersRef.current
-    const socket = createMeetingSocket(roomCode, token)
-    socketRef.current = socket
-    setConnectionState('connecting')
-    socket.onopen = () => setConnectionState('connected')
-    socket.onclose = () => {
-      if (!cancelled) setConnectionState('disconnected')
-    }
-    socket.onmessage = (event) => {
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null
+    let socket: WebSocket
+
+    const attachSocketHandlers = (nextSocket: WebSocket) => {
+      nextSocket.onopen = () => setConnectionState('connected')
+      nextSocket.onclose = () => {
+        if (cancelled) return
+        setConnectionState('reconnecting')
+        reconnectTimeout = setTimeout(connectSocket, 1500)
+      }
+      nextSocket.onmessage = (event) => {
       const message = JSON.parse(event.data) as SignalingMessage
       const userId = message.user_id ?? message.sender_id
       if (message.type === 'chat-message' && message.sender_id && message.message) {
@@ -268,9 +273,22 @@ export function useWebRTC(
       } else if (message.type === 'ice-candidate' && message.candidate) {
         void peersRef.current.get(userId)?.addIceCandidate(message.candidate)
       }
+      }
     }
+
+    const connectSocket = () => {
+      if (cancelled) return
+      setConnectionState(socketRef.current ? 'reconnecting' : 'connecting')
+      const nextSocket = createMeetingSocket(roomCode, token)
+      socketRef.current = nextSocket
+      socket = nextSocket
+      attachSocketHandlers(nextSocket)
+    }
+
+    connectSocket()
     return () => {
       cancelled = true
+      if (reconnectTimeout) clearTimeout(reconnectTimeout)
       socket.close()
       peers.forEach((peer) => peer.close())
       peers.clear()

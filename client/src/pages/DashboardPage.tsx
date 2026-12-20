@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { ApiError, apiRequest } from '../services/api'
+import { useToast } from '../components/feedback/ToastProvider'
 
 type MeetingStatus = 'scheduled' | 'active' | 'ended'
 
@@ -33,6 +34,7 @@ async function copyText(text: string): Promise<void> {
 
 export function DashboardPage() {
   const navigate = useNavigate()
+  const { notify } = useToast()
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [loadingMeetings, setLoadingMeetings] = useState(true)
   const [meetingError, setMeetingError] = useState('')
@@ -70,6 +72,15 @@ export function DashboardPage() {
     void loadMeetings()
   }, [])
 
+  useEffect(() => {
+    if (!createOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCreateOpen(false)
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [createOpen])
+
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCreateError('')
@@ -81,6 +92,7 @@ export function DashboardPage() {
       })
       setCreateOpen(false)
       setTitle('')
+      notify('Meeting room created', 'success')
       navigate(`/room/${room.room_code}`)
     } catch (caughtError) {
       setCreateError(
@@ -138,6 +150,7 @@ export function DashboardPage() {
     try {
       await copyText(link)
       setCopiedCode(code)
+      notify('Room link copied', 'success')
       window.setTimeout(() => setCopiedCode(''), 1800)
     } catch {
       setJoinError('Unable to copy the room link.')
@@ -272,8 +285,15 @@ export function DashboardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Past meetings</h2>
         {loadingMeetings ? (
-          <div className="rounded-lg border border-border-subtle bg-surface p-6 text-sm text-secondary">
-            Loading meetings...
+          <div className="grid gap-3">
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="h-20 animate-pulse rounded-lg bg-surface-raised"
+                role="status"
+                aria-label="Loading meeting"
+              />
+            ))}
           </div>
         ) : meetingError ? (
           <div
@@ -350,9 +370,19 @@ export function DashboardPage() {
             aria-labelledby="create-room-title"
             className="w-full max-w-md space-y-4 rounded-lg border border-border-subtle bg-surface p-6 shadow-xl"
           >
-            <h2 id="create-room-title" className="text-xl font-semibold">
-              Create a room
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 id="create-room-title" className="text-xl font-semibold">
+                Create a room
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                aria-label="Close create room dialog"
+                className="rounded-md px-2 py-1 text-lg text-secondary hover:bg-surface-raised hover:text-foreground"
+              >
+                ×
+              </button>
+            </div>
             {createError && (
               <div
                 className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
