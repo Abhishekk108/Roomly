@@ -1,226 +1,151 @@
-<div align="center"\>
-
 # Roomly
 
-### Real-time meetings. Intelligent insights.
+AI-powered meeting platform that turns real-time conversations into searchable knowledge.
 
-[![License](https://img.shields.io/badge/license-MIT-6366F1)](#license)
-[![Python](https://img.shields.io/badge/python-3.11%2B-3B82F6)](#installation)
-[![FastAPI](https://img.shields.io/badge/backend-FastAPI-22C55E)](#tech-stack)
-[![LangGraph](https://img.shields.io/badge/AI-LangGraph%20%2B%20RAG-818CF8)](#ai-workflow)
+Roomly combines peer-to-peer video meetings (WebRTC) with live transcription, AI summaries, action-item extraction, and Retrieval-Augmented Generation (RAG), so you can ask questions about any meeting after it ends and get answers grounded in the transcript with timestamps.
 
-</div>
-
----
-
-## Overview
-
-**Roomly** is an AI-powered real-time meeting platform that combines **WebRTC** video calling with a **LangGraph-orchestrated AI pipeline**, built on a **Python FastAPI** backend, to turn every conversation into searchable, structured knowledge.
-
-Roomly doesn't just host your meeting — it transcribes it live, summarizes it, extracts action items and decisions, and lets you ask natural-language questions about any past meeting using Retrieval-Augmented Generation (RAG), with answers grounded in the actual transcript and cited with timestamps.
-
-> "What did we decide about authentication?" — and Roomly answers, with sources.
+**Status:** under active development. The backend (auth, rooms, WebSocket signaling, transcription, summaries, RAG) is implemented and covered by automated tests with a mocked database. The client app shell and meeting-room integration are in progress. Live-service integration, cross-network WebRTC verification, and deployment are not yet complete. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [ROADMAP.md](./ROADMAP.md).
 
 ## Features
 
-- Secure, shareable meeting rooms
-- One-to-one and group video calls via WebRTC
-- Screen sharing and real-time in-call chat
-- Live speech-to-text transcription with speaker attribution
-- AI-generated live and final meeting summaries
-- Automatic action item and decision extraction
-- Semantic search across a single meeting or your entire meeting history
-- Conversational "Ask AI" interface grounded in your real meeting data
+- Create and join meetings with shareable room codes
+- Group video and audio, screen sharing, and in-meeting chat over WebRTC
+- Live speech-to-text with speaker attribution and timestamps (Whisper)
+- Live and final meeting summaries, action items, and decisions (Groq Llama 3.3)
+- Ask AI: natural-language questions over one meeting or the full history, with source citations (Qdrant + RAG)
+- JWT authentication and a meeting history dashboard
 
-## Architecture Overview
-
-Roomly's server is a single **FastAPI** application (served by Uvicorn) that handles authentication, room management, and WebRTC signaling over a native WebSocket endpoint, while media flows peer-to-peer between clients.
-
-Meeting audio is processed through a LangGraph pipeline — Whisper for transcription, chunking and embedding via `all-MiniLM-L6-v2`, storage in Qdrant, and grounded answer generation via Groq's Llama 3.3. Because LangGraph, Whisper, and the Qdrant client are all Python-native, the entire AI pipeline runs in-process with the rest of the backend.
+## Architecture
 
 ```mermaid
 flowchart LR
-    Client[React Client] <-->|WebSocket: Signaling and Events| Server[FastAPI + Uvicorn]
-    Client <-->|P2P Media| Client
-    Server --> Mongo[(MongoDB)]
-    Server --> AI[LangGraph AI Pipeline]
-    AI --> Whisper[Whisper STT]
-    AI --> Qdrant[(Qdrant Vector DB)]
-    AI --> Groq[Groq Llama 3.3]
+    Client["React client<br/>WebRTC + WebSocket"] <-->|"REST + /ws/{room_code}"| Server["FastAPI server"]
+    Server --> AI["LangGraph pipeline"]
+    AI --> Whisper["Whisper"]
+    AI --> Groq["Groq Llama 3.3"]
+    AI --> Embed["all-MiniLM-L6-v2"]
+    Server --> Mongo[("MongoDB")]
+    AI --> Qdrant[("Qdrant")]
+    Client <-->|"P2P media (STUN/TURN)"| Client
 ```
+
+The server handles signaling only; audio and video flow directly between peers. Audio chunks are sent over the WebSocket, transcribed, chunked (500 to 800 characters), embedded (384-dim), and stored in the `roomly_transcripts` Qdrant collection with `meetingId`, `speaker`, `timestamp`, and `text` metadata. Questions are embedded, matched against that collection (optionally filtered by meeting), and answered by Llama 3.3 using only the retrieved context.
 
 ## Tech Stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React, Vite, TypeScript, Tailwind CSS, native WebSocket client, WebRTC |
-| Backend | Python, FastAPI, Uvicorn, native WebSockets, Beanie (MongoDB ODM) |
-| AI | LangGraph, Whisper (STT), Groq Llama 3.3, all-MiniLM-L6-v2 (Embeddings), Qdrant (Vector DB) |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Realtime | WebRTC, WebSocket |
+| Backend | Python, FastAPI, Uvicorn |
+| Database | MongoDB (Beanie), Qdrant |
+| AI | LangGraph, Whisper, Groq Llama 3.3, Sentence Transformers |
+| Auth | JWT |
 
-## Screenshots
+## Getting Started
 
-> Screenshots coming soon.
-
-| Meeting Room | Live Transcript & AI Summary | Ask AI |
-|---|---|---|
-| `screenshot-meeting-room.png` | `screenshot-ai-summary.png` | `screenshot-ask-ai.png` |
-
-## Folder Structure
-
-```text
-/client
-  /src
-    /components
-    /pages
-    /features
-    /services
-/server
-  /app
-    main.py
-    /api
-      /routes
-    /core
-    /websocket
-    /ai
-      /langgraph
-      /rag
-      /whisper
-    /db
-      /models
-      /repositories
-    /schemas
-    /scripts
-  requirements.txt
-```
-
-## Installation
+**Prerequisites:** Python 3.11+, Node.js, Docker, MongoDB (local or Atlas), and API keys for the AI services.
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-org/roomly.git
-cd roomly
+git clone https://github.com/Abhishekk108/Roomly.git
+cd Roomly
+```
 
-# Set up the Python backend
+**Backend**
+
+```bash
 cd server
 python -m venv venv
-source venv/bin/activate      # On Windows: venv\Scripts\activate
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
+```
 
-# Set up the client
-cd ../client
+**Frontend**
+
+```bash
+cd client
 npm install
 ```
 
-## Environment Variables
+**Environment variables**
 
-Create a `.env` file in `/server` with the following:
+`server/.env`
 
 ```env
-# Server
 PORT=8000
 CLIENT_URL=http://localhost:5173
-
-# Auth
-JWT_SECRET=your_jwt_secret
+JWT_SECRET=your_secure_jwt_secret
 ACCESS_TOKEN_EXPIRE_MINUTES=10080
-
-# Database
 MONGODB_URI=your_mongodb_connection_string
-
-# WebRTC
-TURN_URL=your_turn_server_url
-TURN_USERNAME=your_turn_username
-TURN_CREDENTIAL=your_turn_credential
-
-# AI - Transcription
-OPENAI_API_KEY=your_openai_or_whisper_api_key
-
-# AI - LLM
+OPENAI_API_KEY=your_openai_api_key
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=llama-3.3-70b-versatile
-
-# AI - Vector Store
 QDRANT_URL=http://localhost:6333
-QDRANT_API_KEY=your_qdrant_api_key
+QDRANT_API_KEY=
+TURN_URL=
+TURN_USERNAME=
+TURN_CREDENTIAL=
 ```
 
-Create a `.env` file in `/client` with:
+`client/.env`
 
 ```env
-VITE_API_BASE_URL=http://localhost:8000
+VITE_API_URL=http://localhost:8000
 VITE_WS_URL=ws://localhost:8000
 ```
 
-## Running Locally
+**Run**
 
 ```bash
-# Start Qdrant (required for AI search)
+# Qdrant
 docker run -p 6333:6333 qdrant/qdrant
 
-# One-time: initialize the Qdrant collection
-cd server
-source venv/bin/activate
-python -m app.scripts.init_qdrant
+# Initialize the vector collection (run once; re-running recreates it and deletes stored embeddings)
+cd server && python -m app.scripts.init_qdrant
 
-# Start the FastAPI server
+# Backend
 uvicorn app.main:app --reload --port 8000
 
-# Start the client (in a separate terminal)
-cd client
-npm run dev
+# Frontend (in a second terminal)
+cd client && npm run dev
 ```
 
-The client will be available at `http://localhost:5173`, the server at `http://localhost:8000`, and interactive API docs at `http://localhost:8000/docs`.
+App: `http://localhost:5173` | API docs: `http://localhost:8000/docs`
 
-## AI Workflow
+## API
 
-Roomly models its AI processing as an explicit **LangGraph** graph, rather than a single opaque prompt — a natural fit given LangGraph's Python-native design:
+REST endpoints are documented interactively at `/docs`. Main groups:
 
-```mermaid
-flowchart LR
-    A[Transcribe Audio] --> B[Chunk Transcript]
-    B --> C[Generate Embeddings]
-    C --> D[Store in Qdrant]
-    A --> E[Update Live Summary]
-    E --> F[Extract Action Items]
+- `/api/auth`: register, login, current user
+- `/api/rooms`: create, get, join
+- `/api/meetings`: history, transcript, summary, chat
+- `/api/ai/ask`: RAG question answering
+
+Realtime signaling, chat, and live transcript/summary updates use `ws://<host>/ws/{room_code}`.
+
+## Testing
+
+```bash
+cd server && python -m pytest -v
+cd client && npm run lint && npm run build
 ```
 
-Each node — transcription, chunking, embedding, storage, summarization, and extraction — is defined as an independent Python function on a shared `StateGraph`, making the pipeline testable and observable in isolation.
+Backend tests use a mocked MongoDB. Integration tests against live services are not yet included.
 
-## RAG Explanation
+## Roadmap
 
-When a user asks a question, Roomly does not answer from general knowledge. It:
+- Finish client auth, dashboard, and meeting-room flows
+- Verify live services and cross-network WebRTC with TURN
+- AI pipeline hardening (retries, rate limits, failure isolation)
+- CI with GitHub Actions, production deployment, monitoring
+- Calendar integrations
 
-1. Embeds the query using `all-MiniLM-L6-v2` (`sentence-transformers`)
-2. Performs a vector similarity search against Qdrant via `qdrant-client` (optionally scoped to a specific meeting)
-3. Passes the retrieved transcript chunks — with their `meetingId`, `speaker`, and `timestamp` metadata — to Groq's Llama 3.3
-4. Generates an answer that is **grounded strictly in retrieved context**, returned alongside its source citations
+## Contributing
 
-```mermaid
-flowchart TB
-    Q[User Query] --> E[Embed Query]
-    E --> R[Retrieve from Qdrant]
-    R --> L[Groq Llama 3.3]
-    L --> A[Grounded Answer + Citations]
-```
-
-## Future Improvements
-
-- Calendar integrations (Google Calendar, Outlook)
-- Multi-language transcription and translation
-- Native mobile apps
-- Enterprise SSO and role-based access control
-- Meeting analytics dashboard
-- Slack/Jira/Linear integration for action-item syncing
-
-## Contributors
-
-| Name | Role |
-|---|---|
-| — | Maintainer |
-
-Contributions are welcome — please open an issue or pull request.
+Fork the repository, create a feature branch, test your changes, and open a pull request.
 
 ## License
 
-This project is licensed under the [MIT License](./LICENSE).
+MIT. See [LICENSE](./LICENSE).
+
+Developed by [Abhishek Kalimath](https://github.com/Abhishekk108)
