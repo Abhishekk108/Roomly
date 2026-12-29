@@ -15,7 +15,9 @@ class Settings(BaseSettings):
     turn_username: str = ""
     turn_credential: str = ""
     openai_api_key: str = ""
+    whisper_provider: str = "hosted"
     whisper_model: str = "whisper-1"
+    whisper_local_model: str = "base"
     audio_chunk_interval_seconds: int = 5
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-20b"

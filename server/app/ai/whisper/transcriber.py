@@ -6,14 +6,18 @@ is configured (returns empty text) so the rest of the meeting flow is not
 disrupted during local development without an OpenAI key.
 """
 
+import asyncio
 import io
 import logging
+import tempfile
+from pathlib import Path
 
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 _client = None
+_local_model = None
 
 
 def _get_client():
@@ -36,6 +40,36 @@ def _extension_for(mime_type: str) -> str:
     return "wav"
 
 
+async def _transcribe_locally(audio_bytes: bytes, mime_type: str) -> str:
+    global _local_model
+
+    try:
+        if _local_model is None:
+            from faster_whisper import WhisperModel
+
+            settings = get_settings()
+            _local_model = WhisperModel(
+                settings.whisper_local_model,
+                device="cpu",
+                compute_type="int8",
+            )
+
+        extension = _extension_for(mime_type)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            audio_path = Path(temp_dir) / f"chunk.{extension}"
+            audio_path.write_bytes(audio_bytes)
+            segments, _ = await asyncio.to_thread(
+                _local_model.transcribe,
+                str(audio_path),
+                beam_size=5,
+            )
+            text = " ".join(segment.text.strip() for segment in segments).strip()
+            return text
+    except Exception as exc:  # noqa: BLE001 - broad catch keeps meetings alive
+        logger.warning("Local Whisper transcription failed: %s", exc)
+        return ""
+
+
 async def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/webm") -> str:
     """Transcribe an audio chunk to text using the Whisper API.
 
@@ -44,10 +78,13 @@ async def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/webm") ->
     transcription failures don't crash the WebSocket receive loop.
     """
     settings = get_settings()
-    if not settings.openai_api_key:
+    if not audio_bytes:
         return ""
 
-    if not audio_bytes:
+    provider = settings.whisper_provider.strip().lower()
+    if provider == "local":
+        return await _transcribe_locally(audio_bytes, mime_type)
+    if provider == "hosted" and not settings.openai_api_key:
         return ""
 
     try:
